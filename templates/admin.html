@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hilda Cafecito · Panel de Control Administrador</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              cream: '#FCFBF8',
+              pinkLight: '#FDF0F3',
+              pinkMuted: '#F8D8E0',
+              pinkAccent: '#DB6A86',
+              pinkDark: '#B84563',
+              greenLight: '#EDF4EE',
+              greenMuted: '#CADBCF',
+              greenAccent: '#4D7858',
+              greenDark: '#2D4B35',
+              greenDeep: '#1C3323',
+              dark: '#212622'
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            serif: ['"Playfair Display"', 'serif']
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-brand-pinkLight/40 text-brand-dark font-sans antialiased min-h-screen">
+
+  <div class="flex flex-col md:flex-row min-h-screen">
+    
+    <!-- Sidebar -->
+    <aside class="w-full md:w-64 bg-brand-greenDark text-white p-5 flex flex-col justify-between shrink-0 shadow-xl">
+      <div>
+        <div class="flex items-center space-x-3 mb-8">
+          <div class="w-11 h-11 rounded-full bg-brand-pinkMuted text-brand-greenDark flex items-center justify-center font-serif text-2xl font-bold shadow-md">
+            H
+          </div>
+          <div>
+            <h2 class="font-serif font-bold text-lg leading-tight">Hilda Admin</h2>
+            <p class="text-xs text-brand-greenMuted">Gestión Integral & SQL</p>
+          </div>
+        </div>
+
+        <nav class="space-y-2">
+          <button onclick="switchTab('dashboard')" id="tabBtn-dashboard" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all bg-white/20 text-white shadow-xs">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Dashboard & Métricas</span>
+          </button>
+          <button onclick="switchTab('productos')" id="tabBtn-productos" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
+            <i data-lucide="coffee" class="w-4 h-4"></i>
+            <span>Catálogo & Stock (ABM)</span>
+          </button>
+          <button onclick="switchTab('promos')" id="tabBtn-promos" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Promos del Día / Mes</span>
+          </button>
+          <button onclick="switchTab('opiniones')" id="tabBtn-opiniones" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
+            <i data-lucide="star" class="w-4 h-4"></i>
+            <span>Reseñas de Clientes</span>
+          </button>
+          <button onclick="switchTab('usuarios')" id="tabBtn-usuarios" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>Clientes Registrados</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="pt-6 border-t border-white/10">
+        <a href="/" target="_blank" class="flex items-center justify-between text-xs text-brand-pinkMuted hover:text-white transition-colors">
+          <span>Ver Menú del Cliente</span>
+          <i data-lucide="external-link" class="w-4 h-4"></i>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-4 sm:p-8 overflow-y-auto">
+      
+      <!-- Top Header -->
+      <header class="flex items-center justify-between pb-6 border-b border-brand-pinkMuted/60 mb-6">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-serif font-bold text-brand-greenDark" id="viewTitle">Dashboard & Métricas</h1>
+          <p class="text-xs text-brand-greenAccent mt-0.5">Sincronizado en tiempo real con la base de datos SQLite</p>
+        </div>
+        <button onclick="loadCurrentViewData()" class="px-3.5 py-2 rounded-xl bg-brand-greenLight text-brand-greenDark hover:bg-brand-greenMuted text-xs font-bold flex items-center gap-2 transition-all">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Actualizar</span>
+        </button>
+      </header>
+
+      <!-- 1. VIEW: DASHBOARD -->
+      <section id="view-dashboard" class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+            <div class="flex items-center justify-between text-brand-greenAccent mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider">Total Comandas</span>
+              <i data-lucide="shopping-bag" class="w-5 h-5 text-brand-pinkDark"></i>
+            </div>
+            <p class="text-3xl font-black text-brand-greenDark" id="kpiTotalPedidos">0</p>
+            <p class="text-[11px] text-brand-greenAccent mt-1">Registrados en la base de datos</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+            <div class="flex items-center justify-between text-brand-greenAccent mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider">Ingresos Estimados</span>
+              <i data-lucide="badge-dollar-sign" class="w-5 h-5 text-brand-greenDark"></i>
+            </div>
+            <p class="text-3xl font-black text-brand-pinkDark" id="kpiTotalIngresos">$0</p>
+            <p class="text-[11px] text-brand-greenAccent mt-1">Suma acumulada de pedidos</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+            <div class="flex items-center justify-between text-brand-greenAccent mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider">Ticket Promedio</span>
+              <i data-lucide="calculator" class="w-5 h-5 text-brand-pinkAccent"></i>
+            </div>
+            <p class="text-3xl font-black text-brand-greenDark" id="kpiTicketPromedio">$0</p>
+            <p class="text-[11px] text-brand-greenAccent mt-1">Gasto medio por cliente</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+            <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">🏆 Productos Más Pedidos (SQL Ranking)</h3>
+            <div class="h-64"><canvas id="chartTopProducts"></canvas></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+            <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">💳 Medios de Pago Más Usados</h3>
+            <div class="h-64 flex items-center justify-center"><canvas id="chartPaymentMethods"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Tabla de Comandas -->
+        <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+          <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">📋 Últimas Comandas Recibidas</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-brand-pinkLight text-brand-greenDark uppercase text-[10px] font-bold">
+                <tr>
+                  <th class="p-3 rounded-l-xl"># ID</th>
+                  <th class="p-3">Cliente</th>
+                  <th class="p-3">Retiro</th>
+                  <th class="p-3">Pago</th>
+                  <th class="p-3">Total</th>
+                  <th class="p-3">Notas</th>
+                  <th class="p-3 rounded-r-xl">Fecha/Hora</th>
+                </tr>
+              </thead>
+              <tbody id="recentOrdersTableBody" class="divide-y divide-brand-pinkLight"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. VIEW: PRODUCTOS (ABM) -->
+      <section id="view-productos" class="hidden space-y-6">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-brand-greenAccent font-medium">Gestioná el catálogo, modificá precios o pausá productos agotados.</p>
+          <button onclick="openProductModal()" class="px-4 py-2 rounded-xl bg-brand-greenDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-brand-greenAccent transition-all">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Nuevo Producto</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="adminProductsGrid"></div>
+      </section>
+
+      <!-- 3. VIEW: PROMOS -->
+      <section id="view-promos" class="hidden space-y-6">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-brand-greenAccent font-medium">Creá promociones del día o del mes para que aparezcan en el menú.</p>
+          <button onclick="openPromoModal()" class="px-4 py-2 rounded-xl bg-brand-pinkDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-brand-pinkAccent transition-all">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Nueva Promoción</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="adminPromosGrid"></div>
+      </section>
+
+      <!-- 4. VIEW: OPINIONES -->
+      <section id="view-opiniones" class="hidden space-y-4">
+        <p class="text-xs text-brand-greenAccent font-medium">Reseñas y calificaciones dejadas por clientes desde la carta web.</p>
+        <div class="space-y-3" id="adminReviewsList"></div>
+      </section>
+
+      <!-- 5. VIEW: USUARIOS -->
+      <section id="view-usuarios" class="hidden space-y-4">
+        <p class="text-xs text-brand-greenAccent font-medium">Listado de clientes que crearon su cuenta en Hilda Cafecito.</p>
+        <div class="bg-white rounded-3xl border border-brand-pinkMuted overflow-hidden">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-brand-greenLight text-brand-greenDark uppercase text-[10px] font-bold">
+              <tr>
+                <th class="p-3">ID</th>
+                <th class="p-3">Nombre</th>
+                <th class="p-3">Email</th>
+                <th class="p-3">Teléfono</th>
+                <th class="p-3">Fecha de Registro</th>
+              </tr>
+            </thead>
+            <tbody id="adminUsersTableBody" class="divide-y divide-brand-pinkLight"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: Crear / Editar Producto -->
+  <div id="productModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative">
+      <button onclick="closeProductModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark hover:bg-brand-pinkMuted">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-4" id="productModalTitle">Nuevo Producto</h3>
+      
+      <form id="productForm" onsubmit="saveProduct(event)" class="space-y-3">
+        <input type="hidden" id="prodEditId">
+        
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">ID Único (ej: flat-white, avoscon)</label>
+          <input type="text" id="prodId" required placeholder="flat-white" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Nombre</label>
+            <input type="text" id="prodName" required placeholder="Flat White" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Categoría</label>
+            <select id="prodCat" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+              <option value="cafes">Cafetería</option>
+              <option value="frios">Fríos & Bebidas</option>
+              <option value="dulce">Lo Dulce</option>
+              <option value="salado">Lo Salado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Precio ($)</label>
+            <input type="number" id="prodPrice" required placeholder="5000" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Badge (Etiqueta)</label>
+            <input type="text" id="prodBadge" placeholder="Favorito / Nuevo" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Descripción</label>
+          <textarea id="prodDesc" rows="2" placeholder="Detalles de preparación e ingredientes..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">URL de la Foto / Video</label>
+          <input type="url" id="prodImage" placeholder="https://images.unsplash.com/..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+        </div>
+
+        <button type="submit" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all mt-2">
+          Guardar Producto en SQL
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Crear Promo -->
+  <div id="promoModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative">
+      <button onclick="closePromoModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark hover:bg-brand-pinkMuted">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-3">Nueva Promoción</h3>
+      
+      <form onsubmit="savePromo(event)" class="space-y-3">
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Título de la Promo</label>
+          <input type="text" id="promoTitle" required placeholder="Combo Mañanero 🥐☕" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Etiqueta</label>
+          <input type="text" id="promoBadge" placeholder="PROMO DEL DÍA / MES" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Descripción</label>
+          <textarea id="promoDesc" required rows="2" placeholder="Flat White + Croissant de Jamón y Queso por solo $9.900" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted"></textarea>
+        </div>
+        <button type="submit" class="w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-2.5 rounded-xl text-xs">
+          Publicar Promoción
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentTab = 'dashboard';
+    let chartProductsInstance = null;
+    let chartPaymentsInstance = null;
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['dashboard', 'productos', 'promos', 'opiniones', 'usuarios'].forEach(t => {
+        const viewEl = document.getElementById(`view-${t}`);
+        const btnEl = document.getElementById(`tabBtn-${t}`);
+        if (viewEl) viewEl.classList.add('hidden');
+        if (btnEl) {
+          btnEl.classList.remove('bg-white/20', 'text-white');
+          btnEl.classList.add('text-white/80');
+        }
+      });
+
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      document.getElementById(`tabBtn-${tab}`).classList.add('bg-white/20', 'text-white');
+
+      const titles = {
+        dashboard: 'Dashboard & Métricas',
+        productos: 'Catálogo de Productos & Control de Stock (ABM)',
+        promos: 'Promociones del Día / Mes',
+        opiniones: 'Foro de Reseñas de Clientes',
+        usuarios: 'Clientes Registrados'
+      };
+      document.getElementById('viewTitle').innerText = titles[tab];
+      loadCurrentViewData();
+    }
+
+    function loadCurrentViewData() {
+      if (currentTab === 'dashboard') loadDashboard();
+      if (currentTab === 'productos') loadAdminProducts();
+      if (currentTab === 'promos') loadAdminPromos();
+      if (currentTab === 'opiniones') loadAdminOpiniones();
+      if (currentTab === 'usuarios') loadAdminUsuarios();
+    }
+
+    // 1. Dashboard
+    async function loadDashboard() {
+      try {
+        const res = await fetch('/api/admin/metrics');
+        const data = await res.json();
+
+        document.getElementById('kpiTotalPedidos').innerText = data.total_pedidos;
+        document.getElementById('kpiTotalIngresos').innerText = `$${data.total_ingresos.toLocaleString('es-AR')}`;
+        document.getElementById('kpiTicketPromedio').innerText = `$${data.ticket_promedio.toLocaleString('es-AR')}`;
+
+        const ctxP = document.getElementById('chartTopProducts').getContext('2d');
+        if (chartProductsInstance) chartProductsInstance.destroy();
+        chartProductsInstance = new Chart(ctxP, {
+          type: 'bar',
+          data: {
+            labels: data.top_productos.map(p => p.nombre),
+            datasets: [{ label: 'Unidades', data: data.top_productos.map(p => p.unidades_pedidas), backgroundColor: '#DB6A86', borderRadius: 8 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+
+        const ctxPay = document.getElementById('chartPaymentMethods').getContext('2d');
+        if (chartPaymentsInstance) chartPaymentsInstance.destroy();
+        chartPaymentsInstance = new Chart(ctxPay, {
+          type: 'doughnut',
+          data: {
+            labels: data.por_medio_pago.map(p => p.medio_pago),
+            datasets: [{ data: data.por_medio_pago.map(p => p.cantidad), backgroundColor: ['#2D4B35', '#DB6A86', '#EAA838'] }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        const tbody = document.getElementById('recentOrdersTableBody');
+        tbody.innerHTML = data.pedidos_recientes.map(p => `
+          <tr class="hover:bg-brand-pinkLight/50 transition-colors">
+            <td class="p-3 font-bold text-brand-greenDark">#${p.id}</td>
+            <td class="p-3 font-semibold">${p.cliente_nombre}</td>
+            <td class="p-3 text-brand-pinkDark font-bold">${p.tiempo_retiro}</td>
+            <td class="p-3">${p.medio_pago}</td>
+            <td class="p-3 font-black text-brand-greenDark">$${p.total.toLocaleString('es-AR')}</td>
+            <td class="p-3 text-[11px] text-gray-500">${p.notas || '-'}</td>
+            <td class="p-3 text-[10px] text-gray-400">${p.fecha}</td>
+          </tr>
+        `).join('');
+      } catch (e) { console.error(e); }
+      lucide.createIcons();
+    }
+
+    // 2. Productos (ABM)
+    async function loadAdminProducts() {
+      try {
+        const res = await fetch('/api/productos');
+        const productos = await res.json();
+        const grid = document.getElementById('adminProductsGrid');
+
+        grid.innerHTML = productos.map(p => `
+          <div class="bg-white rounded-3xl p-4 border border-brand-pinkMuted shadow-xs flex flex-col justify-between">
+            <div class="flex items-start gap-3">
+              <img src="${p.imagen_url}" class="w-16 h-16 rounded-2xl object-cover shrink-0">
+              <div class="flex-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-[9px] uppercase font-bold px-2 py-0.5 rounded-full ${p.disponible ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                    ${p.disponible ? 'Disponible' : 'Agotado'}
+                  </span>
+                  <span class="text-[10px] text-gray-400 font-bold">Ventas: ${p.total_ventas || 0}</span>
+                </div>
+                <h4 class="font-serif font-bold text-sm text-brand-greenDark mt-1 leading-snug">${p.nombre}</h4>
+                <p class="text-xs font-black text-brand-pinkDark">$${p.precio.toLocaleString('es-AR')}</p>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-brand-pinkLight flex items-center justify-between gap-2">
+              <button onclick="toggleProductStock('${p.id}', ${p.disponible ? 0 : 1})" 
+                      class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all ${p.disponible ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">
+                ${p.disponible ? 'Pausar' : 'Activar'}
+              </button>
+              <div class="flex items-center gap-1">
+                <button onclick="editProduct('${p.id}')" class="p-1.5 rounded-xl bg-brand-pinkLight hover:bg-brand-pinkMuted text-brand-pinkDark">
+                  <i data-lucide="edit-3" class="w-4 h-4"></i>
+                </button>
+                <button onclick="deleteProduct('${p.id}')" class="p-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) { console.error(e); }
+      lucide.createIcons();
+    }
+
+    async function toggleProductStock(id, nuevoEstado) {
+      await fetch(`/api/productos/${id}/stock`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ disponible: nuevoEstado })
+      });
+      loadAdminProducts();
+    }
+
+    function openProductModal(prod = null) {
+      document.getElementById('productModal').classList.remove('hidden');
+      if (prod) {
+        document.getElementById('productModalTitle').innerText = 'Modificar Producto';
+        document.getElementById('prodEditId').value = prod.id;
+        document.getElementById('prodId').value = prod.id;
+        document.getElementById('prodId').disabled = true;
+        document.getElementById('prodName').value = prod.nombre;
+        document.getElementById('prodCat').value = prod.categoria;
+        document.getElementById('prodPrice').value = prod.precio;
+        document.getElementById('prodBadge').value = prod.badge || '';
+        document.getElementById('prodDesc').value = prod.descripcion || '';
+        document.getElementById('prodImage').value = prod.imagen_url || '';
+      } else {
+        document.getElementById('productModalTitle').innerText = 'Nuevo Producto';
+        document.getElementById('prodEditId').value = '';
+        document.getElementById('prodId').disabled = false;
+        document.getElementById('productForm').reset();
+      }
+      lucide.createIcons();
+    }
+
+    function closeProductModal() {
+      document.getElementById('productModal').classList.add('hidden');
+    }
+
+    async function editProduct(id) {
+      const res = await fetch(`/api/productos`);
+      const prods = await res.json();
+      const p = prods.find(item => item.id === id);
+      if (p) openProductModal(p);
+    }
+
+    async function deleteProduct(id) {
+      if (confirm(`¿Estás seguro de eliminar el producto ${id}?`)) {
+        await fetch(`/api/productos/${id}`, { method: 'DELETE' });
+        loadAdminProducts();
+      }
+    }
+
+    async function saveProduct(e) {
+      e.preventDefault();
+      const editId = document.getElementById('prodEditId').value;
+      const data = {
+        id: document.getElementById('prodId').value.trim(),
+        nombre: document.getElementById('prodName').value.trim(),
+        categoria: document.getElementById('prodCat').value,
+        precio: parseInt(document.getElementById('prodPrice').value),
+        badge: document.getElementById('prodBadge').value.trim() || 'Especialidad',
+        descripcion: document.getElementById('prodDesc').value.trim(),
+        imagen_url: document.getElementById('prodImage').value.trim()
+      };
+
+      if (editId) {
+        await fetch(`/api/productos/${editId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+      } else {
+        await fetch(`/api/productos`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+      }
+      closeProductModal();
+      loadAdminProducts();
+    }
+
+    // 3. Promociones
+    async function loadAdminPromos() {
+      try {
+        const res = await fetch('/api/promociones?solo_activas=false');
+        const promos = await res.json();
+        const grid = document.getElementById('adminPromosGrid');
+
+        if (promos.length === 0) {
+          grid.innerHTML = '<p class="text-xs text-gray-500 py-6">No hay promociones creadas.</p>';
+          return;
+        }
+
+        grid.innerHTML = promos.map(pr => `
+          <div class="bg-white p-4 rounded-3xl border border-brand-pinkMuted shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="bg-brand-pinkLight text-brand-pinkDark text-[9px] font-extrabold px-2 py-0.5 rounded-full">${pr.descuento_texto}</span>
+                <span class="text-[10px] font-bold ${pr.activa ? 'text-emerald-700' : 'text-gray-400'}">${pr.activa ? '● Activa en la web' : 'Pausada'}</span>
+              </div>
+              <h4 class="font-serif font-bold text-sm text-brand-greenDark">${pr.titulo}</h4>
+              <p class="text-xs text-gray-600 mt-1">${pr.descripcion}</p>
+            </div>
+            <div class="mt-3 pt-2 border-t border-brand-pinkLight flex justify-end">
+              <button onclick="togglePromo(${pr.id}, ${pr.activa ? 0 : 1})" class="px-3 py-1.5 rounded-xl text-xs font-bold ${pr.activa ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
+                ${pr.activa ? 'Desactivar Promo' : 'Activar Promo ✨'}
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) { console.error(e); }
+      lucide.createIcons();
+    }
+
+    function openPromoModal() { document.getElementById('promoModal').classList.remove('hidden'); }
+    function closePromoModal() { document.getElementById('promoModal').classList.add('hidden'); }
+
+    async function savePromo(e) {
+      e.preventDefault();
+      const data = {
+        titulo: document.getElementById('promoTitle').value.trim(),
+        descuento_texto: document.getElementById('promoBadge').value.trim() || 'PROMO ESPECIAL',
+        descripcion: document.getElementById('promoDesc').value.trim()
+      };
+      await fetch('/api/promociones', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      closePromoModal();
+      loadAdminPromos();
+    }
+
+    async function togglePromo(id, activa) {
+      await fetch(`/api/promociones/${id}/toggle?activa=${activa}`, { method: 'PATCH' });
+      loadAdminPromos();
+    }
+
+    // 4. Opiniones
+    async function loadAdminOpiniones() {
+      try {
+        const res = await fetch('/api/opiniones?solo_aprobadas=false');
+        const ops = await res.json();
+        const list = document.getElementById('adminReviewsList');
+
+        if (ops.length === 0) {
+          list.innerHTML = '<p class="text-xs text-gray-500 py-6">No hay reseñas aún.</p>';
+          return;
+        }
+
+        list.innerHTML = ops.map(op => `
+          <div class="bg-white p-4 rounded-2xl border border-brand-pinkMuted shadow-xs flex items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span class="font-bold text-xs text-brand-greenDark">${op.cliente_nombre}</span>
+                <span class="text-amber-500 text-xs">★ ${op.calificacion}/5</span>
+                ${op.destacada ? '<span class="bg-brand-pinkMuted text-brand-pinkDark text-[9px] font-extrabold px-2 py-0.5 rounded-full">Destacada</span>' : ''}
+              </div>
+              <p class="text-xs text-brand-dark leading-relaxed">"${op.comentario}"</p>
+              <span class="text-[10px] text-gray-400 mt-1 block">${op.fecha}</span>
+            </div>
+            <div>
+              <button onclick="toggleDestacarOpinion(${op.id}, ${op.destacada ? 0 : 1})" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-brand-pinkLight hover:bg-brand-pinkMuted text-brand-pinkDark">
+                ${op.destacada ? 'Quitar Destacada' : 'Destacar ★'}
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) { console.error(e); }
+      lucide.createIcons();
+    }
+
+    async function toggleDestacarOpinion(id, destacada) {
+      await fetch(`/api/opiniones/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ destacada: destacada })
+      });
+      loadAdminOpiniones();
+    }
+
+    // 5. Usuarios Registrados
+    async function loadAdminUsuarios() {
+      try {
+        const res = await fetch('/api/usuarios');
+        const users = await res.json();
+        const tbody = document.getElementById('adminUsersTableBody');
+
+        if (users.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">No hay clientes registrados aún.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = users.map(u => `
+          <tr class="hover:bg-brand-pinkLight/40">
+            <td class="p-3 font-bold text-brand-greenDark">#${u.id}</td>
+            <td class="p-3 font-semibold">${u.nombre}</td>
+            <td class="p-3">${u.email}</td>
+            <td class="p-3">${u.telefono || '-'}</td>
+            <td class="p-3 text-gray-400 text-[11px]">${u.created_at}</td>
+          </tr>
+        `).join('');
+      } catch (e) { console.error(e); }
+      lucide.createIcons();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadDashboard();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

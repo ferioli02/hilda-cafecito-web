@@ -42,7 +42,7 @@
 </head>
 <body class="bg-brand-pinkLight/40 text-brand-dark font-sans antialiased min-h-screen">
 
-  <!-- 1. PANTALLA DE BLOQUEO / LOGIN OBLIGATORIO -->
+  <!-- 1. PANTALLA DE LOGIN ADMIN -->
   <div id="adminLoginScreen" class="fixed inset-0 z-50 bg-brand-greenDark flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-8 shadow-2xl border border-brand-pinkMuted text-center">
       <div class="w-14 h-14 rounded-full bg-brand-pinkMuted text-brand-greenDark flex items-center justify-center font-serif text-3xl font-bold mx-auto mb-3 shadow-md">
@@ -67,7 +67,7 @@
     </div>
   </div>
 
-  <!-- 2. PANEL DE CONTROL (OCULTO HASTA INICIAR SESIÓN) -->
+  <!-- 2. PANEL DE CONTROL -->
   <div id="adminPanelLayout" class="hidden flex flex-col md:flex-row min-h-screen">
     
     <!-- Sidebar -->
@@ -99,6 +99,10 @@
           <button onclick="switchTab('opiniones')" id="tabBtn-opiniones" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
             <i data-lucide="star" class="w-4 h-4"></i>
             <span>Reseñas de Clientes</span>
+          </button>
+          <button onclick="switchTab('equipo')" id="tabBtn-equipo" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>Equipo & Empleados</span>
           </button>
           <button onclick="switchTab('usuarios')" id="tabBtn-usuarios" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
             <i data-lucide="users" class="w-4 h-4"></i>
@@ -211,7 +215,22 @@
         <div class="space-y-3" id="adminReviewsList"></div>
       </section>
 
-      <!-- 5. USUARIOS & WHATSAPP DIFUSIÓN -->
+      <!-- 5. EQUIPO & EMPLEADOS (NUEVA PESTAÑA) -->
+      <section id="view-equipo" class="hidden space-y-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-serif font-bold text-base text-brand-greenDark">Gestión de Empleados y Permisos</h3>
+            <p class="text-xs text-brand-greenAccent mt-0.5">Creá accesos para baristas o encargados y elegí qué permisos tienen.</p>
+          </div>
+          <button onclick="openEmpleadoModal()" class="px-4 py-2 rounded-xl bg-brand-greenDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-brand-greenAccent transition-all">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Nuevo Empleado</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="adminEmpleadosGrid"></div>
+      </section>
+
+      <!-- 6. USUARIOS & WHATSAPP DIFUSIÓN -->
       <section id="view-usuarios" class="hidden space-y-5">
         <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -322,6 +341,56 @@
     </div>
   </div>
 
+  <!-- MODAL: Crear Empleado -->
+  <div id="empleadoModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative">
+      <button onclick="closeEmpleadoModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark hover:bg-brand-pinkMuted"><i data-lucide="x" class="w-4 h-4"></i></button>
+      <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-1">Nuevo Empleado / Barista</h3>
+      <p class="text-xs text-brand-greenAccent mb-4">Asignale un usuario, clave y sus permisos de acceso.</p>
+
+      <form onsubmit="saveEmpleado(event)" class="space-y-3">
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Nombre Completo</label>
+          <input type="text" id="empNombre" required placeholder="Ej: Martín (Barista Mañana)" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Nombre de Usuario</label>
+            <input type="text" id="empUsuario" required placeholder="martin.barista" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Contraseña</label>
+            <input type="password" id="empPassword" required placeholder="••••••••" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
+          </div>
+        </div>
+
+        <div class="p-3 bg-brand-pinkLight/60 rounded-xl border border-brand-pinkMuted space-y-2">
+          <p class="text-[11px] font-bold text-brand-greenDark">Permisos Habilitados:</p>
+          <label class="flex items-center gap-2 text-xs text-brand-dark cursor-pointer">
+            <input type="checkbox" id="permStock" checked class="rounded text-brand-greenDark">
+            <span>Pausar y Activar Stock de Productos</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-brand-dark cursor-pointer">
+            <input type="checkbox" id="permResenas" checked class="rounded text-brand-greenDark">
+            <span>Responder Reseñas como Hilda Oficial ✔️</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-brand-dark cursor-pointer">
+            <input type="checkbox" id="permPrecios" class="rounded text-brand-greenDark">
+            <span>Editar Precios y Crear Productos (ABM)</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-brand-dark cursor-pointer">
+            <input type="checkbox" id="permMetricas" class="rounded text-brand-greenDark">
+            <span>Ver Facturación y Métricas Financieras</span>
+          </label>
+        </div>
+
+        <button type="submit" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-2.5 rounded-xl text-xs mt-2">
+          Crear Acceso de Empleado
+        </button>
+      </form>
+    </div>
+  </div>
+
   <script>
     let currentTab = 'dashboard';
     let chartProductsInstance = null;
@@ -373,7 +442,7 @@
 
     function switchTab(tab) {
       currentTab = tab;
-      ['dashboard', 'productos', 'promos', 'opiniones', 'usuarios'].forEach(t => {
+      ['dashboard', 'productos', 'promos', 'opiniones', 'usuarios', 'equipo'].forEach(t => {
         const viewEl = document.getElementById(`view-${t}`);
         const btnEl = document.getElementById(`tabBtn-${t}`);
         if (viewEl) viewEl.classList.add('hidden');
@@ -391,6 +460,7 @@
         productos: 'Catálogo de Productos & Control de Stock (ABM)',
         promos: 'Promociones del Día / Mes',
         opiniones: 'Reseñas de Clientes',
+        equipo: 'Gestión de Empleados & Permisos',
         usuarios: 'Clientes Registrados & Difusión de WhatsApp'
       };
       document.getElementById('viewTitle').innerText = titles[tab];
@@ -403,8 +473,10 @@
       if (currentTab === 'promos') loadAdminPromos();
       if (currentTab === 'opiniones') loadAdminOpiniones();
       if (currentTab === 'usuarios') loadAdminUsuarios();
+      if (currentTab === 'equipo') loadAdminEmpleados();
     }
 
+    // 1. Dashboard
     async function loadDashboard() {
       try {
         const res = await fetch('/api/admin/metrics');
@@ -452,6 +524,7 @@
       lucide.createIcons();
     }
 
+    // 2. Productos (ABM)
     async function loadAdminProducts() {
       try {
         const res = await fetch('/api/productos');
@@ -525,9 +598,7 @@
       lucide.createIcons();
     }
 
-    function closeProductModal() {
-      document.getElementById('productModal').classList.add('hidden');
-    }
+    function closeProductModal() { document.getElementById('productModal').classList.add('hidden'); }
 
     async function editProduct(id) {
       const res = await fetch(`/api/productos`);
@@ -573,6 +644,7 @@
       loadAdminProducts();
     }
 
+    // 3. Promos
     async function loadAdminPromos() {
       try {
         const res = await fetch('/api/promociones?solo_activas=false');
@@ -589,14 +661,14 @@
             <div>
               <div class="flex items-center justify-between mb-1">
                 <span class="bg-brand-pinkLight text-brand-pinkDark text-[9px] font-extrabold px-2 py-0.5 rounded-full">${pr.descuento_texto}</span>
-                <span class="text-[10px] font-bold ${pr.activa ? 'text-emerald-700' : 'text-gray-400'}">${pr.activa ? '● Activa en la web' : 'Pausada'}</span>
+                <span class="text-[10px] font-bold ${pr.activa ? 'text-emerald-700' : 'text-gray-400'}">${pr.activa ? '● Activa' : 'Pausada'}</span>
               </div>
               <h4 class="font-serif font-bold text-sm text-brand-greenDark">${pr.titulo}</h4>
               <p class="text-xs text-gray-600 mt-1">${pr.descripcion}</p>
             </div>
             <div class="mt-3 pt-2 border-t border-brand-pinkLight flex justify-end">
               <button onclick="togglePromo(${pr.id}, ${pr.activa ? 0 : 1})" class="px-3 py-1.5 rounded-xl text-xs font-bold ${pr.activa ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
-                ${pr.activa ? 'Desactivar Promo' : 'Activar Promo ✨'}
+                ${pr.activa ? 'Desactivar' : 'Activar ✨'}
               </button>
             </div>
           </div>
@@ -629,6 +701,7 @@
       loadAdminPromos();
     }
 
+    // 4. Opiniones
     async function loadAdminOpiniones() {
       try {
         const res = await fetch('/api/opiniones?solo_aprobadas=false');
@@ -671,6 +744,76 @@
       loadAdminOpiniones();
     }
 
+    // 5. Equipo & Empleados (RBAC)
+    async function loadAdminEmpleados() {
+      try {
+        const res = await fetch('/api/empleados');
+        const emps = await res.json();
+        const grid = document.getElementById('adminEmpleadosGrid');
+
+        grid.innerHTML = emps.map(e => `
+          <div class="bg-white p-4 rounded-3xl border border-brand-pinkMuted shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="bg-brand-greenLight text-brand-greenDark text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase">${e.rol}</span>
+                ${e.id === 1 ? '<span class="text-[10px] text-amber-600 font-bold">Principal</span>' : `
+                  <button onclick="deleteEmpleado(${e.id})" class="text-rose-500 hover:text-rose-700 text-xs font-bold">Eliminar</button>
+                `}
+              </div>
+              <h4 class="font-serif font-bold text-sm text-brand-greenDark mt-1">${e.nombre}</h4>
+              <p class="text-xs text-gray-500 font-mono">@${e.usuario}</p>
+
+              <div class="mt-3 text-[11px] text-gray-600 space-y-1 bg-brand-pinkLight/40 p-2 rounded-xl">
+                <div>${e.permiso_stock ? '✅' : '❌'} Control de Stock</div>
+                <div>${e.permiso_resenas ? '✅' : '❌'} Responder Reseñas</div>
+                <div>${e.permiso_precios ? '✅' : '❌'} Editar Precios/Catálogo</div>
+                <div>${e.permiso_metricas ? '✅' : '❌'} Ver Métricas de Dinero</div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      } catch(err) { console.error(err); }
+      lucide.createIcons();
+    }
+
+    function openEmpleadoModal() { document.getElementById('empleadoModal').classList.remove('hidden'); }
+    function closeEmpleadoModal() { document.getElementById('empleadoModal').classList.add('hidden'); }
+
+    async function saveEmpleado(e) {
+      e.preventDefault();
+      const data = {
+        nombre: document.getElementById('empNombre').value.trim(),
+        usuario: document.getElementById('empUsuario').value.trim(),
+        password: document.getElementById('empPassword').value.trim(),
+        rol: 'empleado',
+        permiso_stock: document.getElementById('permStock').checked ? 1 : 0,
+        permiso_resenas: document.getElementById('permResenas').checked ? 1 : 0,
+        permiso_precios: document.getElementById('permPrecios').checked ? 1 : 0,
+        permiso_metricas: document.getElementById('permMetricas').checked ? 1 : 0
+      };
+
+      const res = await fetch('/api/empleados', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+
+      if (res.ok) {
+        closeEmpleadoModal();
+        loadAdminEmpleados();
+      } else {
+        alert('Error: el nombre de usuario ya existe.');
+      }
+    }
+
+    async function deleteEmpleado(id) {
+      if (confirm('¿Estás seguro de eliminar este acceso de empleado?')) {
+        await fetch(`/api/empleados/${id}`, { method: 'DELETE' });
+        loadAdminEmpleados();
+      }
+    }
+
+    // 6. Usuarios & WhatsApp
     async function loadAdminUsuarios() {
       try {
         const res = await fetch('/api/usuarios');

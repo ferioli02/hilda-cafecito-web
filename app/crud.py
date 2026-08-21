@@ -21,7 +21,7 @@ def listar_productos(solo_disponibles: bool = False):
     """
     if solo_disponibles:
         query += " WHERE p.disponible = 1"
-    query += " GROUP BY p.id ORDER BY total_ventas DESC, p.categoria, p.nombre ASC;"
+    query += " GROUP BY p.id ORDER BY p.disponible DESC, total_ventas DESC, p.categoria, p.nombre ASC;"
     
     filas = conn.execute(query).fetchall()
     conn.close()

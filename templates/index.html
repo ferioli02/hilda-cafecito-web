@@ -458,54 +458,101 @@
       } catch(e) { console.log(e); }
     }
 
-    function renderMenu() {
-      const container = document.getElementById('menuContainer');
-      const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
-      
-      const filtered = MENU.filter(item => {
-        const matchesCat = currentFilter === 'todos' || item.categoria === currentFilter;
-        const matchesSearch = item.nombre.toLowerCase().includes(searchTerm) || item.descripcion.toLowerCase().includes(searchTerm);
-        return matchesCat && matchesSearch;
-      });
+// 1. Renderizado de tarjetas con bloqueo visual de stock
+function renderMenu() {
+  const container = document.getElementById('menuContainer');
+  const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+  
+  const filtered = MENU.filter(item => {
+    const matchesCat = currentFilter === 'todos' || item.categoria === currentFilter;
+    const matchesSearch = item.nombre.toLowerCase().includes(searchTerm) || item.descripcion.toLowerCase().includes(searchTerm);
+    return matchesCat && matchesSearch;
+  });
 
-      container.innerHTML = `
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          ${filtered.map(item => `
-            <div class="bg-white rounded-3xl p-3 shadow-xs hover:shadow-md border border-brand-pinkMuted/50 transition-all flex flex-col justify-between group ${!item.disponible ? 'opacity-60 grayscale' : ''}">
-              <div onclick="openStoryModal('${item.id}')" class="relative w-full aspect-square rounded-2xl overflow-hidden cursor-pointer bg-brand-pinkLight">
-                <img src="${item.imagen_url}" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
-                <span class="absolute top-2.5 left-2.5 bg-brand-pinkLight/95 backdrop-blur-md text-brand-pinkDark text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-xs border border-brand-pinkMuted/60">
-                  ${item.disponible ? item.badge : 'Agotado'}
-                </span>
-                <button class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full bg-black/40 text-white flex items-center justify-center backdrop-blur-sm group-hover:bg-brand-pinkDark transition-colors">
-                  <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
-                </button>
-              </div>
+  container.innerHTML = `
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+      ${filtered.map(item => {
+        const isDispo = item.disponible === 1 || item.disponible === true;
+        return `
+        <div class="bg-white rounded-3xl p-3 shadow-xs hover:shadow-md border border-brand-pinkMuted/50 transition-all flex flex-col justify-between group ${!isDispo ? 'opacity-50 grayscale' : ''}">
+          <div onclick="openStoryModal('${item.id}')" class="relative w-full aspect-square rounded-2xl overflow-hidden cursor-pointer bg-brand-pinkLight">
+            <img src="${item.imagen_url}" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+            <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+            <span class="absolute top-2.5 left-2.5 ${isDispo ? 'bg-brand-pinkLight/95 text-brand-pinkDark' : 'bg-red-100 text-red-700 font-black'} backdrop-blur-md text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-xs border border-brand-pinkMuted/60">
+              ${isDispo ? item.badge : 'Agotado'}
+            </span>
+            <button class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full bg-black/40 text-white flex items-center justify-center backdrop-blur-sm group-hover:bg-brand-pinkDark transition-colors">
+              <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+            </button>
+          </div>
 
-              <div class="pt-2.5 flex-1 flex flex-col justify-between">
-                <div onclick="openStoryModal('${item.id}')" class="cursor-pointer">
-                  <h4 class="font-serif font-bold text-sm sm:text-base text-brand-greenDark leading-snug line-clamp-1">${item.nombre}</h4>
-                  <p class="text-[11px] text-brand-greenDark/70 line-clamp-2 mt-0.5 leading-tight">${item.descripcion}</p>
-                </div>
-
-                <div class="flex items-center justify-between mt-3 pt-2 border-t border-brand-pinkLight">
-                  <span class="text-xs sm:text-sm font-black text-brand-pinkDark">$${item.precio.toLocaleString('es-AR')}</span>
-                  ${item.disponible ? `
-                    <button onclick="addToCart('${item.id}')" class="bg-brand-greenLight hover:bg-brand-greenDark hover:text-white text-brand-greenDark text-xs font-bold w-8 h-8 rounded-xl flex items-center justify-center transition-colors active:scale-90 shadow-xs">
-                      <i data-lucide="plus" class="w-4 h-4"></i>
-                    </button>
-                  ` : `
-                    <span class="text-[10px] font-bold text-gray-400">Sin stock</span>
-                  `}
-                </div>
-              </div>
+          <div class="pt-2.5 flex-1 flex flex-col justify-between">
+            <div onclick="openStoryModal('${item.id}')" class="cursor-pointer">
+              <h4 class="font-serif font-bold text-sm sm:text-base text-brand-greenDark leading-snug line-clamp-1">${item.nombre}</h4>
+              <p class="text-[11px] text-brand-greenDark/70 line-clamp-2 mt-0.5 leading-tight">${item.descripcion}</p>
             </div>
-          `).join('')}
+
+            <div class="flex items-center justify-between mt-3 pt-2 border-t border-brand-pinkLight">
+              <span class="text-xs sm:text-sm font-black text-brand-pinkDark">$${item.precio.toLocaleString('es-AR')}</span>
+              ${isDispo ? `
+                <button onclick="addToCart('${item.id}')" class="bg-brand-greenLight hover:bg-brand-greenDark hover:text-white text-brand-greenDark text-xs font-bold w-8 h-8 rounded-xl flex items-center justify-center transition-colors active:scale-90 shadow-xs">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+              ` : `
+                <span class="text-[10px] font-black text-rose-600 bg-rose-50 px-2 py-1 rounded-lg">Sin stock</span>
+              `}
+            </div>
+          </div>
         </div>
-      `;
-      lucide.createIcons();
-    }
+      `}).join('')}
+    </div>
+  `;
+  lucide.createIcons();
+}
+
+// 2. Bloqueo estricto al intentar agregar al carrito
+function addToCart(productId) {
+  const product = MENU.find(p => p.id === productId);
+  if (!product || product.disponible === 0) {
+    alert(`El producto '${product ? product.nombre : ''}' se encuentra temporalmente agotado.`);
+    return;
+  }
+  const existing = cart.find(item => item.id === productId);
+  if (existing) { existing.qty += 1; } else { cart.push({ ...product, qty: 1 }); }
+  updateCartUI();
+}
+
+// 3. Botón condicional en la Story
+function openStoryModal(productId) {
+  const product = MENU.find(p => p.id === productId);
+  if (!product) return;
+  currentStoryProduct = product;
+  const isDispo = product.disponible === 1 || product.disponible === true;
+
+  document.getElementById('storyModalTitle').innerText = product.nombre;
+  document.getElementById('storyModalBadge').innerText = isDispo ? product.badge : 'Agotado';
+  document.getElementById('storyModalName').innerText = product.nombre;
+  document.getElementById('storyModalPrice').innerText = `$${product.precio.toLocaleString('es-AR')}`;
+  document.getElementById('storyModalDesc').innerText = product.descripcion;
+  document.getElementById('storyModalImage').src = product.imagen_url;
+
+  const addBtn = document.getElementById('storyModalAddBtn');
+  const addBtnText = document.getElementById('storyModalAddBtnText');
+
+  if (isDispo) {
+    addBtn.className = "w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg";
+    addBtnText.innerText = "Sumar a la comanda";
+    addBtn.disabled = false;
+    addBtn.onclick = () => { addToCart(product.id); closeStoryModal(); };
+  } else {
+    addBtn.className = "w-full bg-gray-500 text-gray-300 font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 cursor-not-allowed";
+    addBtnText.innerText = "Temporalmente Agotado";
+    addBtn.disabled = true;
+  }
+
+  document.getElementById('storyModal').classList.remove('hidden');
+  lucide.createIcons();
+}
 
     function filterCategory(cat) {
       currentFilter = cat;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hilda Cafecito · Panel de Control Administrador</title>
+  <title>Hilda Cafecito · Panel de Control Privado</title>
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,7 +42,33 @@
 </head>
 <body class="bg-brand-pinkLight/40 text-brand-dark font-sans antialiased min-h-screen">
 
-  <div class="flex flex-col md:flex-row min-h-screen">
+  <!-- 1. PANTALLA DE BLOQUEO / LOGIN OBLIGATORIO -->
+  <div id="adminLoginScreen" class="fixed inset-0 z-50 bg-brand-greenDark flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-8 shadow-2xl border border-brand-pinkMuted text-center">
+      <div class="w-14 h-14 rounded-full bg-brand-pinkMuted text-brand-greenDark flex items-center justify-center font-serif text-3xl font-bold mx-auto mb-3 shadow-md">
+        H
+      </div>
+      <h2 class="font-serif font-bold text-xl text-brand-greenDark">Panel Hilda Cafecito</h2>
+      <p class="text-xs text-brand-greenAccent mt-1 mb-6">Ingresá tus credenciales autorizadas.</p>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-3.5 text-left">
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Usuario</label>
+          <input type="text" id="adminUserInput" required placeholder="admin" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Contraseña</label>
+          <input type="password" id="adminPassInput" required placeholder="••••••••" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+        </div>
+        <button type="submit" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all mt-2">
+          Ingresar al Panel
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. PANEL DE CONTROL (OCULTO HASTA INICIAR SESIÓN) -->
+  <div id="adminPanelLayout" class="hidden flex flex-col md:flex-row min-h-screen">
     
     <!-- Sidebar -->
     <aside class="w-full md:w-64 bg-brand-greenDark text-white p-5 flex flex-col justify-between shrink-0 shadow-xl">
@@ -52,8 +78,8 @@
             H
           </div>
           <div>
-            <h2 class="font-serif font-bold text-lg leading-tight">Hilda Admin</h2>
-            <p class="text-xs text-brand-greenMuted">Gestión Integral & SQL</p>
+            <h2 class="font-serif font-bold text-lg leading-tight" id="sidebarUserName">Hilda Admin</h2>
+            <p class="text-xs text-brand-greenMuted" id="sidebarUserRole">Super Admin</p>
           </div>
         </div>
 
@@ -76,23 +102,26 @@
           </button>
           <button onclick="switchTab('usuarios')" id="tabBtn-usuarios" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
             <i data-lucide="users" class="w-4 h-4"></i>
-            <span>Clientes Registrados</span>
+            <span>Clientes & Difusión WPP</span>
           </button>
         </nav>
       </div>
 
-      <div class="pt-6 border-t border-white/10">
+      <div class="pt-6 border-t border-white/10 space-y-3">
         <a href="/" target="_blank" class="flex items-center justify-between text-xs text-brand-pinkMuted hover:text-white transition-colors">
           <span>Ver Menú del Cliente</span>
           <i data-lucide="external-link" class="w-4 h-4"></i>
         </a>
+        <button onclick="logoutAdmin()" class="w-full text-left flex items-center gap-2 text-xs text-rose-300 hover:text-rose-100 font-bold">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Cerrar Sesión</span>
+        </button>
       </div>
     </aside>
 
     <!-- Main Content Area -->
     <main class="flex-1 p-4 sm:p-8 overflow-y-auto">
       
-      <!-- Top Header -->
       <header class="flex items-center justify-between pb-6 border-b border-brand-pinkMuted/60 mb-6">
         <div>
           <h1 class="text-xl sm:text-2xl font-serif font-bold text-brand-greenDark" id="viewTitle">Dashboard & Métricas</h1>
@@ -104,63 +133,47 @@
         </button>
       </header>
 
-      <!-- 1. VIEW: DASHBOARD -->
+      <!-- 1. DASHBOARD -->
       <section id="view-dashboard" class="space-y-6">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
-            <div class="flex items-center justify-between text-brand-greenAccent mb-2">
-              <span class="text-xs font-bold uppercase tracking-wider">Total Comandas</span>
-              <i data-lucide="shopping-bag" class="w-5 h-5 text-brand-pinkDark"></i>
-            </div>
-            <p class="text-3xl font-black text-brand-greenDark" id="kpiTotalPedidos">0</p>
-            <p class="text-[11px] text-brand-greenAccent mt-1">Registrados en la base de datos</p>
+            <span class="text-xs font-bold uppercase tracking-wider text-brand-greenAccent">Total Comandas</span>
+            <p class="text-3xl font-black text-brand-greenDark mt-1" id="kpiTotalPedidos">0</p>
           </div>
-
           <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
-            <div class="flex items-center justify-between text-brand-greenAccent mb-2">
-              <span class="text-xs font-bold uppercase tracking-wider">Ingresos Estimados</span>
-              <i data-lucide="badge-dollar-sign" class="w-5 h-5 text-brand-greenDark"></i>
-            </div>
-            <p class="text-3xl font-black text-brand-pinkDark" id="kpiTotalIngresos">$0</p>
-            <p class="text-[11px] text-brand-greenAccent mt-1">Suma acumulada de pedidos</p>
+            <span class="text-xs font-bold uppercase tracking-wider text-brand-greenAccent">Ingresos Estimados</span>
+            <p class="text-3xl font-black text-brand-pinkDark mt-1" id="kpiTotalIngresos">$0</p>
           </div>
-
           <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
-            <div class="flex items-center justify-between text-brand-greenAccent mb-2">
-              <span class="text-xs font-bold uppercase tracking-wider">Ticket Promedio</span>
-              <i data-lucide="calculator" class="w-5 h-5 text-brand-pinkAccent"></i>
-            </div>
-            <p class="text-3xl font-black text-brand-greenDark" id="kpiTicketPromedio">$0</p>
-            <p class="text-[11px] text-brand-greenAccent mt-1">Gasto medio por cliente</p>
+            <span class="text-xs font-bold uppercase tracking-wider text-brand-greenAccent">Ticket Promedio</span>
+            <p class="text-3xl font-black text-brand-greenDark mt-1" id="kpiTicketPromedio">$0</p>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
-            <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">🏆 Productos Más Pedidos (SQL Ranking)</h3>
+            <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">🏆 Productos Más Pedidos</h3>
             <div class="h-64"><canvas id="chartTopProducts"></canvas></div>
           </div>
-
           <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
-            <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">💳 Medios de Pago Más Usados</h3>
+            <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">💳 Medios de Pago</h3>
             <div class="h-64 flex items-center justify-center"><canvas id="chartPaymentMethods"></canvas></div>
           </div>
         </div>
 
-        <!-- Tabla de Comandas -->
         <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
-          <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">📋 Últimas Comandas Recibidas</h3>
+          <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">📋 Últimas Comandas</h3>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="bg-brand-pinkLight text-brand-greenDark uppercase text-[10px] font-bold">
                 <tr>
-                  <th class="p-3 rounded-l-xl"># ID</th>
+                  <th class="p-3"># ID</th>
                   <th class="p-3">Cliente</th>
                   <th class="p-3">Retiro</th>
                   <th class="p-3">Pago</th>
                   <th class="p-3">Total</th>
                   <th class="p-3">Notas</th>
-                  <th class="p-3 rounded-r-xl">Fecha/Hora</th>
+                  <th class="p-3">Fecha/Hora</th>
                 </tr>
               </thead>
               <tbody id="recentOrdersTableBody" class="divide-y divide-brand-pinkLight"></tbody>
@@ -169,41 +182,48 @@
         </div>
       </section>
 
-      <!-- 2. VIEW: PRODUCTOS (ABM) -->
+      <!-- 2. PRODUCTOS (ABM) -->
       <section id="view-productos" class="hidden space-y-6">
         <div class="flex items-center justify-between">
-          <p class="text-xs text-brand-greenAccent font-medium">Gestioná el catálogo, modificá precios o pausá productos agotados.</p>
+          <p class="text-xs text-brand-greenAccent font-medium">Control de stock, cambio de precios y fotos.</p>
           <button onclick="openProductModal()" class="px-4 py-2 rounded-xl bg-brand-greenDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-brand-greenAccent transition-all">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>Nuevo Producto</span>
           </button>
         </div>
-
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="adminProductsGrid"></div>
       </section>
 
-      <!-- 3. VIEW: PROMOS -->
+      <!-- 3. PROMOS -->
       <section id="view-promos" class="hidden space-y-6">
         <div class="flex items-center justify-between">
-          <p class="text-xs text-brand-greenAccent font-medium">Creá promociones del día o del mes para que aparezcan en el menú.</p>
+          <p class="text-xs text-brand-greenAccent font-medium">Promociones del día y del mes.</p>
           <button onclick="openPromoModal()" class="px-4 py-2 rounded-xl bg-brand-pinkDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-brand-pinkAccent transition-all">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>Nueva Promoción</span>
           </button>
         </div>
-
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="adminPromosGrid"></div>
       </section>
 
-      <!-- 4. VIEW: OPINIONES -->
+      <!-- 4. OPINIONES -->
       <section id="view-opiniones" class="hidden space-y-4">
-        <p class="text-xs text-brand-greenAccent font-medium">Reseñas y calificaciones dejadas por clientes desde la carta web.</p>
         <div class="space-y-3" id="adminReviewsList"></div>
       </section>
 
-      <!-- 5. VIEW: USUARIOS -->
-      <section id="view-usuarios" class="hidden space-y-4">
-        <p class="text-xs text-brand-greenAccent font-medium">Listado de clientes que crearon su cuenta en Hilda Cafecito.</p>
+      <!-- 5. USUARIOS & WHATSAPP DIFUSIÓN -->
+      <section id="view-usuarios" class="hidden space-y-5">
+        <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h3 class="font-serif font-bold text-base text-brand-greenDark">📢 Lista de Difusión para WhatsApp</h3>
+            <p class="text-xs text-brand-greenAccent mt-0.5">Copiá todos los números de teléfono para mandar promociones por WhatsApp Business.</p>
+          </div>
+          <button onclick="copyWhatsappList()" class="px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-bold flex items-center gap-2 shadow-xs transition-all shrink-0">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span id="copyWppBtnText">Copiar Teléfonos</span>
+          </button>
+        </div>
+
         <div class="bg-white rounded-3xl border border-brand-pinkMuted overflow-hidden">
           <table class="w-full text-left text-xs">
             <thead class="bg-brand-greenLight text-brand-greenDark uppercase text-[10px] font-bold">
@@ -212,7 +232,8 @@
                 <th class="p-3">Nombre</th>
                 <th class="p-3">Email</th>
                 <th class="p-3">Teléfono</th>
-                <th class="p-3">Fecha de Registro</th>
+                <th class="p-3">Cupón</th>
+                <th class="p-3">Registro</th>
               </tr>
             </thead>
             <tbody id="adminUsersTableBody" class="divide-y divide-brand-pinkLight"></tbody>
@@ -223,30 +244,26 @@
     </main>
   </div>
 
-  <!-- MODAL: Crear / Editar Producto -->
+  <!-- MODAL: Crear/Editar Producto -->
   <div id="productModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative">
-      <button onclick="closeProductModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark hover:bg-brand-pinkMuted">
-        <i data-lucide="x" class="w-4 h-4"></i>
-      </button>
+      <button onclick="closeProductModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
       <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-4" id="productModalTitle">Nuevo Producto</h3>
       
       <form id="productForm" onsubmit="saveProduct(event)" class="space-y-3">
         <input type="hidden" id="prodEditId">
-        
         <div>
           <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">ID Único (ej: flat-white, avoscon)</label>
-          <input type="text" id="prodId" required placeholder="flat-white" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+          <input type="text" id="prodId" required placeholder="flat-white" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
         </div>
-
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Nombre</label>
-            <input type="text" id="prodName" required placeholder="Flat White" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+            <input type="text" id="prodName" required placeholder="Flat White" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
           </div>
           <div>
             <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Categoría</label>
-            <select id="prodCat" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+            <select id="prodCat" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
               <option value="cafes">Cafetería</option>
               <option value="frios">Fríos & Bebidas</option>
               <option value="dulce">Lo Dulce</option>
@@ -254,28 +271,24 @@
             </select>
           </div>
         </div>
-
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Precio ($)</label>
-            <input type="number" id="prodPrice" required placeholder="5000" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+            <input type="number" id="prodPrice" required placeholder="5000" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
           </div>
           <div>
             <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Badge (Etiqueta)</label>
-            <input type="text" id="prodBadge" placeholder="Favorito / Nuevo" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+            <input type="text" id="prodBadge" placeholder="Favorito / Nuevo" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
           </div>
         </div>
-
         <div>
           <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Descripción</label>
-          <textarea id="prodDesc" rows="2" placeholder="Detalles de preparación e ingredientes..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium"></textarea>
+          <textarea id="prodDesc" rows="2" placeholder="Detalles..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium"></textarea>
         </div>
-
         <div>
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">URL de la Foto / Video</label>
-          <input type="url" id="prodImage" placeholder="https://images.unsplash.com/..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">URL Foto/Video</label>
+          <input type="url" id="prodImage" placeholder="https://..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
         </div>
-
         <button type="submit" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all mt-2">
           Guardar Producto en SQL
         </button>
@@ -286,9 +299,7 @@
   <!-- MODAL: Crear Promo -->
   <div id="promoModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative">
-      <button onclick="closePromoModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark hover:bg-brand-pinkMuted">
-        <i data-lucide="x" class="w-4 h-4"></i>
-      </button>
+      <button onclick="closePromoModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
       <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-3">Nueva Promoción</h3>
       
       <form onsubmit="savePromo(event)" class="space-y-3">
@@ -302,7 +313,7 @@
         </div>
         <div>
           <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Descripción</label>
-          <textarea id="promoDesc" required rows="2" placeholder="Flat White + Croissant de Jamón y Queso por solo $9.900" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted"></textarea>
+          <textarea id="promoDesc" required rows="2" placeholder="Flat White + Croissant de Jamón y Queso por $9.900" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted"></textarea>
         </div>
         <button type="submit" class="w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-2.5 rounded-xl text-xs">
           Publicar Promoción
@@ -315,6 +326,50 @@
     let currentTab = 'dashboard';
     let chartProductsInstance = null;
     let chartPaymentsInstance = null;
+    let registeredUsersData = [];
+
+    // Chequeo de sesión
+    function checkAdminSession() {
+      const isAuth = sessionStorage.getItem('hilda_admin_auth');
+      if (isAuth === 'true') {
+        document.getElementById('adminLoginScreen').classList.add('hidden');
+        document.getElementById('adminPanelLayout').classList.remove('hidden');
+        loadCurrentViewData();
+      } else {
+        document.getElementById('adminLoginScreen').classList.remove('hidden');
+        document.getElementById('adminPanelLayout').classList.add('hidden');
+      }
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const user = document.getElementById('adminUserInput').value.trim();
+      const pass = document.getElementById('adminPassInput').value.trim();
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usuario: user, password: pass })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          sessionStorage.setItem('hilda_admin_auth', 'true');
+          sessionStorage.setItem('hilda_user_data', JSON.stringify(data.empleado));
+          checkAdminSession();
+        } else {
+          alert('Usuario o contraseña incorrectos.');
+        }
+      } catch (err) {
+        alert('Error de conexión con el servidor.');
+      }
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem('hilda_admin_auth');
+      sessionStorage.removeItem('hilda_user_data');
+      checkAdminSession();
+    }
 
     function switchTab(tab) {
       currentTab = tab;
@@ -335,8 +390,8 @@
         dashboard: 'Dashboard & Métricas',
         productos: 'Catálogo de Productos & Control de Stock (ABM)',
         promos: 'Promociones del Día / Mes',
-        opiniones: 'Foro de Reseñas de Clientes',
-        usuarios: 'Clientes Registrados'
+        opiniones: 'Reseñas de Clientes',
+        usuarios: 'Clientes Registrados & Difusión de WhatsApp'
       };
       document.getElementById('viewTitle').innerText = titles[tab];
       loadCurrentViewData();
@@ -350,7 +405,6 @@
       if (currentTab === 'usuarios') loadAdminUsuarios();
     }
 
-    // 1. Dashboard
     async function loadDashboard() {
       try {
         const res = await fetch('/api/admin/metrics');
@@ -398,7 +452,6 @@
       lucide.createIcons();
     }
 
-    // 2. Productos (ABM)
     async function loadAdminProducts() {
       try {
         const res = await fetch('/api/productos');
@@ -424,7 +477,7 @@
             <div class="mt-4 pt-3 border-t border-brand-pinkLight flex items-center justify-between gap-2">
               <button onclick="toggleProductStock('${p.id}', ${p.disponible ? 0 : 1})" 
                       class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all ${p.disponible ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">
-                ${p.disponible ? 'Pausar' : 'Activar'}
+                ${p.disponible ? 'Pausar (Sin Stock)' : 'Activar (Hay Stock)'}
               </button>
               <div class="flex items-center gap-1">
                 <button onclick="editProduct('${p.id}')" class="p-1.5 rounded-xl bg-brand-pinkLight hover:bg-brand-pinkMuted text-brand-pinkDark">
@@ -520,7 +573,6 @@
       loadAdminProducts();
     }
 
-    // 3. Promociones
     async function loadAdminPromos() {
       try {
         const res = await fetch('/api/promociones?solo_activas=false');
@@ -577,7 +629,6 @@
       loadAdminPromos();
     }
 
-    // 4. Opiniones
     async function loadAdminOpiniones() {
       try {
         const res = await fetch('/api/opiniones?solo_aprobadas=false');
@@ -620,24 +671,24 @@
       loadAdminOpiniones();
     }
 
-    // 5. Usuarios Registrados
     async function loadAdminUsuarios() {
       try {
         const res = await fetch('/api/usuarios');
-        const users = await res.json();
+        registeredUsersData = await res.json();
         const tbody = document.getElementById('adminUsersTableBody');
 
-        if (users.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">No hay clientes registrados aún.</td></tr>';
+        if (registeredUsersData.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-400">No hay clientes registrados aún.</td></tr>';
           return;
         }
 
-        tbody.innerHTML = users.map(u => `
+        tbody.innerHTML = registeredUsersData.map(u => `
           <tr class="hover:bg-brand-pinkLight/40">
             <td class="p-3 font-bold text-brand-greenDark">#${u.id}</td>
             <td class="p-3 font-semibold">${u.nombre}</td>
             <td class="p-3">${u.email}</td>
-            <td class="p-3">${u.telefono || '-'}</td>
+            <td class="p-3 font-bold text-emerald-800">${u.telefono || '-'}</td>
+            <td class="p-3 font-bold text-brand-pinkDark">${u.cupon_bienvenida || '-'}</td>
             <td class="p-3 text-gray-400 text-[11px]">${u.created_at}</td>
           </tr>
         `).join('');
@@ -645,8 +696,25 @@
       lucide.createIcons();
     }
 
+    function copyWhatsappList() {
+      const phones = registeredUsersData
+        .map(u => u.telefono ? u.telefono.replace(/[^0-9]/g, '') : '')
+        .filter(t => t.length >= 8);
+
+      if (phones.length === 0) {
+        alert('No hay números de teléfono registrados todavía.');
+        return;
+      }
+
+      const text = phones.join(', ');
+      navigator.clipboard.writeText(text);
+      const btn = document.getElementById('copyWppBtnText');
+      btn.innerText = '¡Copiados al portapapeles!';
+      setTimeout(() => btn.innerText = 'Copiar Teléfonos', 3000);
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
-      loadDashboard();
+      checkAdminSession();
       lucide.createIcons();
     });
   </script>

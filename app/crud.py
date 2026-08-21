@@ -1,15 +1,62 @@
+import os
+import hashlib
 from app.database import get_db
 from app.schemas import (
-    ProductoCreate, ProductoUpdate, PedidoCreateSchema,
-    UsuarioRegistro, OpinionCreateSchema, PromoCreateSchema
+    EmpleadoCreateSchema, EmpleadoPermisosUpdate, ProductoCreate, ProductoUpdate,
+    PedidoCreateSchema, UsuarioRegistro, OpinionCreateSchema, OpinionRespuestaSchema, PromoCreateSchema
 )
-import hashlib
 
 def hash_pass(password: str) -> str:
-    """Encripta la contraseña con SHA-256 para no guardarla en texto plano."""
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
-# --- PRODUCTOS (MÁS VENDIDOS PRIMERO) ---
+# --- AUTENTICACIÓN DE EMPLEADOS & ROLES ---
+def autenticar_empleado(usuario: str, password: str):
+    conn = get_db()
+    pwd_hash = hash_pass(password)
+    fila = conn.execute("""
+        SELECT id, nombre, usuario, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas
+        FROM empleados WHERE usuario = ? AND password_hash = ?
+    """, (usuario, pwd_hash)).fetchone()
+    conn.close()
+    return dict(fila) if fila else None
+
+def crear_empleado(emp: EmpleadoCreateSchema):
+    conn = get_db()
+    cursor = conn.cursor()
+    existe = conn.execute("SELECT id FROM empleados WHERE usuario = ?", (emp.usuario,)).fetchone()
+    if existe:
+        conn.close()
+        return None
+    pwd_hash = hash_pass(emp.password)
+    cursor.execute("""
+        INSERT INTO empleados (nombre, usuario, password_hash, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (emp.nombre, emp.usuario, pwd_hash, emp.rol, emp.permiso_stock, emp.permiso_precios, emp.permiso_metricas, emp.permiso_resenas))
+    conn.commit()
+    emp_id = cursor.lastrowid
+    conn.close()
+    return {"id": emp_id, "nombre": emp.nombre, "usuario": emp.usuario, "rol": emp.rol}
+
+def listar_empleados():
+    conn = get_db()
+    filas = conn.execute("""
+        SELECT id, nombre, usuario, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas, created_at
+        FROM empleados ORDER BY id ASC
+    """).fetchall()
+    conn.close()
+    return [dict(f) for f in filas]
+
+def eliminar_empleado(empleado_id: int):
+    conn = get_db()
+    if empleado_id == 1:
+        conn.close()
+        return False
+    conn.execute("DELETE FROM empleados WHERE id = ?", (empleado_id,))
+    conn.commit()
+    conn.close()
+    return True
+
+# --- PRODUCTOS (DISPONIBLES Y MÁS VENDIDOS ARRIBA, AGOTADOS AL FINAL) ---
 def listar_productos(solo_disponibles: bool = False):
     conn = get_db()
     query = """
@@ -70,7 +117,7 @@ def actualizar_stock_producto(producto_id: str, nuevo_estado: int):
     conn.close()
     return {"id": producto_id, "disponible": nuevo_estado}
 
-# --- USUARIOS (CLIENTES) ---
+# --- USUARIOS & HISTORIAL ---
 def registrar_usuario(u: UsuarioRegistro):
     conn = get_db()
     cursor = conn.cursor()
@@ -80,31 +127,60 @@ def registrar_usuario(u: UsuarioRegistro):
         return None
     pwd_hash = hash_pass(u.password)
     cursor.execute("""
-        INSERT INTO usuarios (nombre, email, password_hash, telefono)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO usuarios (nombre, email, password_hash, telefono, cupon_bienvenida)
+        VALUES (?, ?, ?, ?, 'HILDA-BIENVENIDA-10')
     """, (u.nombre, u.email, pwd_hash, u.telefono))
     conn.commit()
     user_id = cursor.lastrowid
     conn.close()
-    return {"id": user_id, "nombre": u.nombre, "email": u.email}
+    return {
+        "id": user_id,
+        "nombre": u.nombre,
+        "email": u.email,
+        "telefono": u.telefono,
+        "cupon_bienvenida": "HILDA-BIENVENIDA-10"
+    }
 
 def login_usuario(email: str, password: str):
     conn = get_db()
     pwd_hash = hash_pass(password)
-    fila = conn.execute("SELECT id, nombre, email, telefono FROM usuarios WHERE email = ? AND password_hash = ?", (email, pwd_hash)).fetchone()
+    fila = conn.execute("SELECT id, nombre, email, telefono, cupon_bienvenida FROM usuarios WHERE email = ? AND password_hash = ?", (email, pwd_hash)).fetchone()
     conn.close()
     return dict(fila) if fila else None
 
 def listar_usuarios():
     conn = get_db()
-    filas = conn.execute("SELECT id, nombre, email, telefono, created_at FROM usuarios ORDER BY id DESC").fetchall()
+    filas = conn.execute("SELECT id, nombre, email, telefono, cupon_bienvenida, created_at FROM usuarios ORDER BY id DESC").fetchall()
     conn.close()
     return [dict(f) for f in filas]
 
-# --- PEDIDOS & COMANDAS ---
+def obtener_pedidos_usuario(usuario_id: int):
+    conn = get_db()
+    pedidos = conn.execute("""
+        SELECT id, cliente_nombre, tiempo_retiro, medio_pago, total, notas, fecha
+        FROM pedidos WHERE usuario_id = ? ORDER BY id DESC LIMIT 10
+    """, (usuario_id,)).fetchall()
+    
+    resultado = []
+    for ped in pedidos:
+        p_dict = dict(ped)
+        items = conn.execute("SELECT nombre_item, cantidad, precio_unitario FROM pedido_items WHERE pedido_id = ?", (ped["id"],)).fetchall()
+        p_dict["items"] = [dict(it) for it in items]
+        resultado.append(p_dict)
+    conn.close()
+    return resultado
+
+# --- PEDIDOS (VALIDACIÓN ESTRICTA DE STOCK) ---
 def registrar_comanda(pedido: PedidoCreateSchema):
     conn = get_db()
     cursor = conn.cursor()
+
+    for item in pedido.items:
+        prod = conn.execute("SELECT nombre, disponible FROM productos WHERE id = ?", (item.producto_id,)).fetchone()
+        if prod and prod["disponible"] == 0:
+            conn.close()
+            return {"status": "error", "message": f"El producto '{prod['nombre']}' se encuentra agotado."}
+
     cursor.execute("""
         INSERT INTO pedidos (usuario_id, cliente_nombre, tiempo_retiro, medio_pago, total, notas)
         VALUES (?, ?, ?, ?, ?, ?);
@@ -121,13 +197,10 @@ def registrar_comanda(pedido: PedidoCreateSchema):
     conn.close()
     return {"status": "ok", "pedido_id": pedido_id}
 
-# --- OPINIONES & RESEÑAS ---
+# --- OPINIONES (RESPUESTA OFICIAL VERIFICADA) ---
 def listar_opiniones(solo_aprobadas: bool = True):
     conn = get_db()
-    if solo_aprobadas:
-        query = "SELECT * FROM opiniones WHERE aprobada = 1 ORDER BY destacada DESC, id DESC"
-    else:
-        query = "SELECT * FROM opiniones ORDER BY id DESC"
+    query = "SELECT * FROM opiniones WHERE aprobada = 1 ORDER BY destacada DESC, id DESC" if solo_aprobadas else "SELECT * FROM opiniones ORDER BY id DESC"
     filas = conn.execute(query).fetchall()
     conn.close()
     return [dict(f) for f in filas]
@@ -144,6 +217,17 @@ def crear_opinion(op: OpinionCreateSchema):
     conn.close()
     return {"id": op_id, "status": "creada"}
 
+def responder_opinion_oficial(opinion_id: int, resp: OpinionRespuestaSchema):
+    conn = get_db()
+    conn.execute("""
+        UPDATE opiniones 
+        SET respuesta_oficial = ?, respondido_por = ?, fecha_respuesta = CURRENT_TIMESTAMP
+        WHERE id = ?
+    """, (resp.respuesta, resp.respondido_por, opinion_id))
+    conn.commit()
+    conn.close()
+    return {"id": opinion_id, "status": "respondida_oficialmente"}
+
 def toggle_opinion(opinion_id: int, aprobada: int = None, destacada: int = None):
     conn = get_db()
     if aprobada is not None:
@@ -154,13 +238,11 @@ def toggle_opinion(opinion_id: int, aprobada: int = None, destacada: int = None)
     conn.close()
     return {"id": opinion_id, "status": "actualizado"}
 
-# --- PROMOS DEL DÍA / MES ---
+# --- PROMOS ---
 def listar_promociones(solo_activas: bool = True):
     conn = get_db()
-    if solo_activas:
-        filas = conn.execute("SELECT * FROM promociones WHERE activa = 1 ORDER BY id DESC").fetchall()
-    else:
-        filas = conn.execute("SELECT * FROM promociones ORDER BY id DESC").fetchall()
+    query = "SELECT * FROM promociones WHERE activa = 1 ORDER BY id DESC" if solo_activas else "SELECT * FROM promociones ORDER BY id DESC"
+    filas = conn.execute(query).fetchall()
     conn.close()
     return [dict(f) for f in filas]
 
@@ -183,7 +265,7 @@ def toggle_promocion(promo_id: int, activa: int):
     conn.close()
     return {"id": promo_id, "activa": activa}
 
-# --- MÉTRICAS DEL DASHBOARD ---
+# --- MÉTRICAS DASHBOARD ---
 def obtener_metricas_dashboard():
     conn = get_db()
     resumen = conn.execute("SELECT COUNT(*) as total_pedidos, COALESCE(SUM(total), 0) as total_ingresos FROM pedidos;").fetchone()

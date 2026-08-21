@@ -1,7 +1,28 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
-# --- PRODUCTOS ---
+# --- 1. EMPLEADOS & LOGIN ADMIN ---
+class EmpleadoLoginSchema(BaseModel):
+    usuario: str
+    password: str
+
+class EmpleadoCreateSchema(BaseModel):
+    nombre: str
+    usuario: str
+    password: str
+    rol: str = "empleado" # 'superadmin' o 'empleado'
+    permiso_stock: Optional[int] = 1
+    permiso_precios: Optional[int] = 0
+    permiso_metricas: Optional[int] = 0
+    permiso_resenas: Optional[int] = 1
+
+class EmpleadoPermisosUpdate(BaseModel):
+    permiso_stock: Optional[int] = None
+    permiso_precios: Optional[int] = None
+    permiso_metricas: Optional[int] = None
+    permiso_resenas: Optional[int] = None
+
+# --- 2. PRODUCTOS (ABM) ---
 class ProductoBase(BaseModel):
     id: str
     nombre: str
@@ -27,7 +48,7 @@ class ProductoUpdate(BaseModel):
 class CambiarStockSchema(BaseModel):
     disponible: int = Field(..., ge=0, le=1)
 
-# --- USUARIOS (CLIENTES) ---
+# --- 3. USUARIOS (CLIENTES) ---
 class UsuarioRegistro(BaseModel):
     nombre: str
     email: str
@@ -38,7 +59,7 @@ class UsuarioLogin(BaseModel):
     email: str
     password: str
 
-# --- PEDIDOS ---
+# --- 4. PEDIDOS ---
 class ItemPedidoInput(BaseModel):
     producto_id: str
     nombre_item: str
@@ -54,18 +75,22 @@ class PedidoCreateSchema(BaseModel):
     notas: Optional[str] = ""
     items: List[ItemPedidoInput]
 
-# --- OPINIONES ---
+# --- 5. OPINIONES ---
 class OpinionCreateSchema(BaseModel):
     usuario_id: Optional[int] = None
     cliente_nombre: str
     calificacion: int = Field(..., ge=1, le=5)
     comentario: str
 
+class OpinionRespuestaSchema(BaseModel):
+    respuesta: str
+    respondido_por: str = "Hilda Cafecito ✔️"
+
 class OpinionToggleSchema(BaseModel):
     aprobada: Optional[int] = None
     destacada: Optional[int] = None
 
-# --- PROMOS ---
+# --- 6. PROMOS ---
 class PromoCreateSchema(BaseModel):
     titulo: str
     descripcion: str

@@ -172,7 +172,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Story / Reel Viewer (Con Bloqueo Estricto de Stock) -->
+  <!-- MODAL: Story / Reel Viewer -->
   <div id="storyModal" class="fixed inset-0 z-50 bg-black/95 backdrop-blur-md hidden flex items-center justify-center p-0 sm:p-4">
     <div class="w-full max-w-md h-full sm:h-[90vh] sm:rounded-3xl bg-brand-dark text-white relative flex flex-col justify-between overflow-hidden shadow-2xl">
       <div class="absolute top-0 left-0 right-0 z-30 p-4 pt-6 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between">
@@ -320,7 +320,7 @@
 
   <script>
     const HILDA_PHONE = '5492216280412';
-    const GOOGLE_REVIEWS_URL = 'https://search.google.com/local/writereview?placeid=ChIJ...'; 
+    const GOOGLE_REVIEWS_URL = 'https://www.google.com/maps/search/?api=1&query=Hilda+Cafecito+La+Plata+59+412';
 
     let MENU = [];
     let cart = [];
@@ -390,10 +390,17 @@
                   <span class="text-amber-500 text-xs">${'★'.repeat(r.calificacion)}</span>
                 </div>
                 <p class="text-xs text-brand-dark/90 leading-relaxed italic">"${r.comentario}"</p>
+                ${r.respuesta_oficial ? `
+                  <div class="mt-2.5 p-2 bg-emerald-50 rounded-xl border border-emerald-200 text-[11px] text-emerald-900">
+                    <strong>Hilda Cafecito ✔️:</strong> ${r.respuesta_oficial}
+                  </div>
+                ` : ''}
               </div>
               <span class="text-[10px] text-brand-greenAccent mt-3 block font-semibold">${r.fecha.split(' ')[0]}</span>
             </div>
           `).join('');
+        } else {
+          container.innerHTML = '<p class="text-xs text-gray-500 col-span-3">Sé el primero en dejar una opinión.</p>';
         }
       } catch(e) { console.log(e); }
     }
@@ -462,7 +469,6 @@
 
     function handleSearch() { renderMenu(); }
 
-    // Carrito con Bloqueo Estricto de Stock
     function addToCart(productId) {
       const product = MENU.find(p => p.id === productId);
       if (!product || product.disponible === 0) {
@@ -647,7 +653,16 @@
       window.open(`https://wa.me/${HILDA_PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
-    function openReviewModal() { document.getElementById('reviewModal').classList.remove('hidden'); }
+    function openReviewModal() {
+      if (!currentUser) {
+        alert('Para que las reseñas sean verificadas, por favor iniciá sesión o registrate con tu nombre.');
+        openAuthModal();
+        return;
+      }
+      document.getElementById('revName').value = currentUser.nombre;
+      document.getElementById('reviewModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
     function closeReviewModal() { document.getElementById('reviewModal').classList.add('hidden'); }
 
     async function submitReview(e) {
@@ -673,7 +688,7 @@
       loadReviews();
 
       if (rating >= 4) {
-        if (confirm('¡Muchas gracias por tu reseña excelente! 🌟 ¿Te gustaría compartir tus 5 estrellas también en Google Maps de Hilda Cafecito?')) {
+        if (confirm('¡Muchas gracias por tu reseña! 🌟 ¿Te gustaría compartir tus 5 estrellas también en Google Maps de Hilda Cafecito?')) {
           window.open(GOOGLE_REVIEWS_URL, '_blank');
         }
       } else {

@@ -197,10 +197,13 @@ def registrar_comanda(pedido: PedidoCreateSchema):
     conn.close()
     return {"status": "ok", "pedido_id": pedido_id}
 
-# --- OPINIONES (RESPUESTA OFICIAL VERIFICADA) ---
+# --- OPINIONES CON ANTI-SPAM Y RESPUESTAS OFICIALES ---
 def listar_opiniones(solo_aprobadas: bool = True):
     conn = get_db()
-    query = "SELECT * FROM opiniones WHERE aprobada = 1 ORDER BY destacada DESC, id DESC" if solo_aprobadas else "SELECT * FROM opiniones ORDER BY id DESC"
+    if solo_aprobadas:
+        query = "SELECT * FROM opiniones WHERE aprobada = 1 ORDER BY destacada DESC, id DESC"
+    else:
+        query = "SELECT * FROM opiniones ORDER BY id DESC"
     filas = conn.execute(query).fetchall()
     conn.close()
     return [dict(f) for f in filas]
@@ -208,6 +211,20 @@ def listar_opiniones(solo_aprobadas: bool = True):
 def crear_opinion(op: OpinionCreateSchema):
     conn = get_db()
     cursor = conn.cursor()
+
+    # Anti-Spam: Si el usuario ya dejó una opinión antes, la actualizamos para que no cree 15 distintas
+    if op.usuario_id:
+        existente = conn.execute("SELECT id FROM opiniones WHERE usuario_id = ?", (op.usuario_id,)).fetchone()
+        if existente:
+            conn.execute("""
+                UPDATE opiniones 
+                SET calificacion = ?, comentario = ?, fecha = CURRENT_TIMESTAMP
+                WHERE id = ?
+            """, (op.calificacion, op.comentario, existente["id"]))
+            conn.commit()
+            conn.close()
+            return {"id": existente["id"], "status": "actualizada"}
+
     cursor.execute("""
         INSERT INTO opiniones (usuario_id, cliente_nombre, calificacion, comentario, aprobada)
         VALUES (?, ?, ?, ?, 1)

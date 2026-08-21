@@ -653,16 +653,16 @@
       window.open(`https://wa.me/${HILDA_PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
-    function openReviewModal() {
-      if (!currentUser) {
-        alert('Para que las reseñas sean verificadas, por favor iniciá sesión o registrate con tu nombre.');
-        openAuthModal();
-        return;
-      }
-      document.getElementById('revName').value = currentUser.nombre;
-      document.getElementById('reviewModal').classList.remove('hidden');
-      lucide.createIcons();
-    }
+function openReviewModal() {
+  // Si no está logueado, abrimos directamente el modal de registro sin alertas invasivas
+  if (!currentUser) {
+    openAuthModal();
+    return;
+  }
+  document.getElementById('revName').value = currentUser.nombre;
+  document.getElementById('reviewModal').classList.remove('hidden');
+  lucide.createIcons();
+}
     function closeReviewModal() { document.getElementById('reviewModal').classList.add('hidden'); }
 
     async function submitReview(e) {

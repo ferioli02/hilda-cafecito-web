@@ -5,16 +5,17 @@ import os
 
 from app.database import crear_tablas
 from app.schemas import (
+    EmpleadoLoginSchema, EmpleadoCreateSchema,
     ProductoCreate, ProductoUpdate, CambiarStockSchema,
     PedidoCreateSchema, UsuarioRegistro, UsuarioLogin,
-    OpinionCreateSchema, OpinionToggleSchema, PromoCreateSchema
+    OpinionCreateSchema, OpinionRespuestaSchema, OpinionToggleSchema, PromoCreateSchema
 )
 from app import crud
 
 app = FastAPI(
     title="Hilda Cafecito API & Menú Digital",
     description="Backend Full-Stack en Python con SQLite.",
-    version="2.0.0"
+    version="3.0.0"
 )
 
 app.add_middleware(
@@ -33,17 +34,46 @@ def startup():
     crear_tablas()
 
 # --- VISTAS HTML ---
+
+# 1. Menú público del cliente
 @app.get("/", response_class=HTMLResponse)
 def ver_menu():
     ruta = os.path.join(TEMPLATES_DIR, "index.html")
     with open(ruta, "r", encoding="utf-8") as f:
         return f.read()
 
-@app.get("/admin", response_class=HTMLResponse)
-def ver_admin():
+# 2. RUTA SECRETA DEL PANEL ADMIN (/gestion-hilda)
+@app.get("/gestion-hilda", response_class=HTMLResponse)
+def ver_panel_privado():
     ruta = os.path.join(TEMPLATES_DIR, "admin.html")
     with open(ruta, "r", encoding="utf-8") as f:
         return f.read()
+
+# --- ENDPOINTS DE AUTENTICACIÓN Y ROLES (RBAC) ---
+@app.post("/api/auth/login")
+def login_empleado(creds: EmpleadoLoginSchema):
+    empleado = crud.autenticar_empleado(creds.usuario, creds.password)
+    if not empleado:
+        raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
+    return {"status": "ok", "empleado": empleado}
+
+@app.get("/api/empleados")
+def listar_equipo():
+    return crud.listar_empleados()
+
+@app.post("/api/empleados", status_code=status.HTTP_201_CREATED)
+def agregar_empleado(emp: EmpleadoCreateSchema):
+    nuevo = crud.crear_empleado(emp)
+    if not nuevo:
+        raise HTTPException(status_code=400, detail="El nombre de usuario ya está en uso")
+    return nuevo
+
+@app.delete("/api/empleados/{empleado_id}")
+def borrar_empleado(empleado_id: int):
+    ok = crud.eliminar_empleado(empleado_id)
+    if not ok:
+        raise HTTPException(status_code=400, detail="No se puede eliminar el Superadmin principal")
+    return {"status": "eliminado"}
 
 # --- PRODUCTOS (ABM) ---
 @app.get("/api/productos")
@@ -69,16 +99,19 @@ def borrar_producto(producto_id: str):
 def cambiar_stock(producto_id: str, payload: CambiarStockSchema):
     return crud.actualizar_stock_producto(producto_id, payload.disponible)
 
-# --- PEDIDOS & MÉTRICAS ---
+# --- PEDIDOS & COMANDAS ---
 @app.post("/api/pedidos", status_code=status.HTTP_201_CREATED)
 def crear_pedido(pedido: PedidoCreateSchema):
-    return crud.registrar_comanda(pedido)
+    res = crud.registrar_comanda(pedido)
+    if res.get("status") == "error":
+        raise HTTPException(status_code=400, detail=res.get("message"))
+    return res
 
 @app.get("/api/admin/metrics")
 def obtener_metricas():
     return crud.obtener_metricas_dashboard()
 
-# --- USUARIOS ---
+# --- USUARIOS (CLIENTES) ---
 @app.post("/api/usuarios/registro", status_code=status.HTTP_201_CREATED)
 def registro(u: UsuarioRegistro):
     user = crud.registrar_usuario(u)
@@ -97,7 +130,11 @@ def login(u: UsuarioLogin):
 def obtener_usuarios():
     return crud.listar_usuarios()
 
-# --- OPINIONES (FORO DE RESEÑAS) ---
+@app.get("/api/usuarios/{usuario_id}/pedidos")
+def historial_pedidos(usuario_id: int):
+    return crud.obtener_pedidos_usuario(usuario_id)
+
+# --- OPINIONES ---
 @app.get("/api/opiniones")
 def obtener_opiniones(solo_aprobadas: bool = True):
     return crud.listar_opiniones(solo_aprobadas=solo_aprobadas)
@@ -105,6 +142,10 @@ def obtener_opiniones(solo_aprobadas: bool = True):
 @app.post("/api/opiniones", status_code=status.HTTP_201_CREATED)
 def enviar_opinion(op: OpinionCreateSchema):
     return crud.crear_opinion(op)
+
+@app.post("/api/opiniones/{opinion_id}/responder")
+def responder_opinion(opinion_id: int, resp: OpinionRespuestaSchema):
+    return crud.responder_opinion_oficial(opinion_id, resp)
 
 @app.patch("/api/opiniones/{opinion_id}")
 def moderar_opinion(opinion_id: int, data: OpinionToggleSchema):

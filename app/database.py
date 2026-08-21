@@ -1,5 +1,6 @@
 import sqlite3
 import os
+import hashlib
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_NAME = os.path.join(BASE_DIR, "hilda_cafecito.db")
@@ -14,7 +15,23 @@ def crear_tablas():
     conn = get_db()
     cursor = conn.cursor()
 
-    # 1. PRODUCTOS
+    # 1. TABLA: EMPLEADOS Y ADMINISTRADORES (Roles y Permisos)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS empleados (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL,
+        usuario TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        rol TEXT NOT NULL, -- 'superadmin' o 'empleado'
+        permiso_stock INTEGER DEFAULT 1,
+        permiso_precios INTEGER DEFAULT 0,
+        permiso_metricas INTEGER DEFAULT 0,
+        permiso_resenas INTEGER DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
+    # 2. PRODUCTOS
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS productos (
         id TEXT PRIMARY KEY,
@@ -25,12 +42,11 @@ def crear_tablas():
         descripcion TEXT,
         imagen_url TEXT,
         disponible INTEGER DEFAULT 1,
-        es_promo INTEGER DEFAULT 0,
-        precio_promo INTEGER DEFAULT 0
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
     """)
 
-    # 2. USUARIOS (Clientes registrados)
+    # 3. USUARIOS (Clientes)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS usuarios (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -38,11 +54,12 @@ def crear_tablas():
         email TEXT UNIQUE NOT NULL,
         password_hash TEXT NOT NULL,
         telefono TEXT,
+        cupon_bienvenida TEXT DEFAULT 'HILDA-BIENVENIDA-10',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
     """)
 
-    # 3. PEDIDOS (Comandas)
+    # 4. PEDIDOS
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS pedidos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,7 +75,7 @@ def crear_tablas():
     );
     """)
 
-    # 4. ITEMS DEL PEDIDO
+    # 5. ITEMS DEL PEDIDO
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS pedido_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,7 +89,7 @@ def crear_tablas():
     );
     """)
 
-    # 5. OPINIONES & RESEÑAS
+    # 6. OPINIONES (con respuesta oficial verificada)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS opiniones (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,6 +97,9 @@ def crear_tablas():
         cliente_nombre TEXT NOT NULL,
         calificacion INTEGER NOT NULL CHECK(calificacion >= 1 AND calificacion <= 5),
         comentario TEXT NOT NULL,
+        respuesta_oficial TEXT,
+        respondido_por TEXT,
+        fecha_respuesta TIMESTAMP,
         aprobada INTEGER DEFAULT 1,
         destacada INTEGER DEFAULT 0,
         fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -87,7 +107,7 @@ def crear_tablas():
     );
     """)
 
-    # 6. PROMOS DEL DÍA / MES
+    # 7. PROMOS
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS promociones (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -99,9 +119,16 @@ def crear_tablas():
     );
     """)
 
+    # Creamos el Superadmin inicial por defecto
+    pwd_superadmin = hashlib.sha256("hilda2026".encode("utf-8")).hexdigest()
+    cursor.execute("""
+        INSERT OR IGNORE INTO empleados (id, nombre, usuario, password_hash, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas)
+        VALUES (1, 'Dueño / Super Admin', 'admin', ?, 'superadmin', 1, 1, 1, 1);
+    """, (pwd_superadmin,))
+
     conn.commit()
     conn.close()
-    print("¡Tablas SQL actualizadas con éxito!")
+    print("Base de datos y tablas SQL actualizadas exitosamente.")
 
 if __name__ == "__main__":
     crear_tablas()

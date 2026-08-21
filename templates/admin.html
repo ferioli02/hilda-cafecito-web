@@ -42,7 +42,7 @@
 </head>
 <body class="bg-brand-pinkLight/40 text-brand-dark font-sans antialiased min-h-screen">
 
-  <!-- 1. PANTALLA DE LOGIN ADMIN -->
+  <!-- 1. LOGIN ADMIN -->
   <div id="adminLoginScreen" class="fixed inset-0 z-50 bg-brand-greenDark flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-8 shadow-2xl border border-brand-pinkMuted text-center">
       <div class="w-14 h-14 rounded-full bg-brand-pinkMuted text-brand-greenDark flex items-center justify-center font-serif text-3xl font-bold mx-auto mb-3 shadow-md">
@@ -54,11 +54,11 @@
       <form onsubmit="handleAdminLogin(event)" class="space-y-3.5 text-left">
         <div>
           <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Usuario</label>
-          <input type="text" id="adminUserInput" required placeholder="admin" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+          <input type="text" id="adminUserInput" required placeholder="admin" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted font-medium">
         </div>
         <div>
           <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Contraseña</label>
-          <input type="password" id="adminPassInput" required placeholder="••••••••" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+          <input type="password" id="adminPassInput" required placeholder="••••••••" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted font-medium">
         </div>
         <button type="submit" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all mt-2">
           Ingresar al Panel
@@ -70,7 +70,6 @@
   <!-- 2. PANEL DE CONTROL -->
   <div id="adminPanelLayout" class="hidden flex flex-col md:flex-row min-h-screen">
     
-    <!-- Sidebar -->
     <aside class="w-full md:w-64 bg-brand-greenDark text-white p-5 flex flex-col justify-between shrink-0 shadow-xl">
       <div>
         <div class="flex items-center space-x-3 mb-8">
@@ -123,9 +122,7 @@
       </div>
     </aside>
 
-    <!-- Main Content Area -->
     <main class="flex-1 p-4 sm:p-8 overflow-y-auto">
-      
       <header class="flex items-center justify-between pb-6 border-b border-brand-pinkMuted/60 mb-6">
         <div>
           <h1 class="text-xl sm:text-2xl font-serif font-bold text-brand-greenDark" id="viewTitle">Dashboard & Métricas</h1>
@@ -215,7 +212,7 @@
         <div class="space-y-3" id="adminReviewsList"></div>
       </section>
 
-      <!-- 5. EQUIPO & EMPLEADOS (NUEVA PESTAÑA) -->
+      <!-- 5. EQUIPO & EMPLEADOS -->
       <section id="view-equipo" class="hidden space-y-6">
         <div class="flex items-center justify-between">
           <div>
@@ -263,51 +260,62 @@
     </main>
   </div>
 
-  <!-- MODAL: Crear/Editar Producto -->
+  <!-- MODAL: Crear/Editar Producto con Subida de Fotos y Categorías Dinámicas -->
   <div id="productModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative">
+    <div class="w-full max-w-md bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative max-h-[90vh] overflow-y-auto">
       <button onclick="closeProductModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
       <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-4" id="productModalTitle">Nuevo Producto</h3>
       
-      <form id="productForm" onsubmit="saveProduct(event)" class="space-y-3">
+      <form id="productForm" onsubmit="saveProduct(event)" class="space-y-3.5">
         <input type="hidden" id="prodEditId">
+        <input type="hidden" id="prodId">
+
         <div>
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">ID Único (ej: flat-white, avoscon)</label>
-          <input type="text" id="prodId" required placeholder="flat-white" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Nombre del Producto</label>
+          <input type="text" id="prodName" required placeholder="Ej: Flat White / Avoscon" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Nombre</label>
-            <input type="text" id="prodName" required placeholder="Flat White" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
-          </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Categoría</label>
-            <select id="prodCat" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
+            <select id="prodCatSelect" onchange="handleCatSelectChange()" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
               <option value="cafes">Cafetería</option>
               <option value="frios">Fríos & Bebidas</option>
               <option value="dulce">Lo Dulce</option>
               <option value="salado">Lo Salado</option>
+              <option value="__nueva__">+ Crear Nueva Categoría...</option>
             </select>
+            <input type="text" id="prodCatCustom" placeholder="Nombre de categoría" class="hidden mt-1.5 w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
           </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Precio ($)</label>
-            <input type="number" id="prodPrice" required placeholder="5000" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Badge (Etiqueta)</label>
-            <input type="text" id="prodBadge" placeholder="Favorito / Nuevo" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
+            <input type="number" id="prodPrice" required placeholder="5000" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
           </div>
         </div>
+
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Etiqueta / Badge (Opcional)</label>
+          <input type="text" id="prodBadge" placeholder="Favorito / Nuevo / Sin TACC" class="w-full bg-white text-xs px-3.5 py-2 rounded-xl border border-brand-pinkMuted font-medium">
+        </div>
+
         <div>
           <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Descripción</label>
-          <textarea id="prodDesc" rows="2" placeholder="Detalles..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium"></textarea>
+          <textarea id="prodDesc" rows="2" placeholder="Detalles de preparación e ingredientes..." class="w-full bg-white text-xs px-3.5 py-2 rounded-xl border border-brand-pinkMuted font-medium"></textarea>
         </div>
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">URL Foto/Video</label>
-          <input type="url" id="prodImage" placeholder="https://..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
+
+        <!-- Subida de Foto desde la Computadora / Celular -->
+        <div class="p-3 bg-brand-pinkLight/60 rounded-2xl border border-brand-pinkMuted space-y-2">
+          <label class="block text-[10px] font-bold uppercase text-brand-greenDark">Foto del Producto</label>
+          <div class="flex items-center gap-3">
+            <input type="file" id="prodFileInput" accept="image/*" onchange="handleImageUpload(event)" class="text-xs text-brand-dark file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-brand-greenDark file:text-white hover:file:bg-brand-greenAccent cursor-pointer">
+          </div>
+          <div id="imagePreviewContainer" class="hidden mt-2 flex items-center gap-3">
+            <img id="imagePreview" src="" class="w-16 h-16 rounded-xl object-cover border border-brand-pinkMuted shadow-xs">
+            <span class="text-[11px] text-emerald-700 font-bold">✓ Foto lista</span>
+          </div>
+          <input type="hidden" id="prodImageBase64">
         </div>
+
         <button type="submit" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all mt-2">
           Guardar Producto en SQL
         </button>
@@ -332,7 +340,7 @@
         </div>
         <div>
           <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Descripción</label>
-          <textarea id="promoDesc" required rows="2" placeholder="Flat White + Croissant de Jamón y Queso por $9.900" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted"></textarea>
+          <textarea id="promoDesc" required rows="2" placeholder="Flat White + Croissant por $9.900" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted"></textarea>
         </div>
         <button type="submit" class="w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-2.5 rounded-xl text-xs">
           Publicar Promoción
@@ -397,7 +405,6 @@
     let chartPaymentsInstance = null;
     let registeredUsersData = [];
 
-    // Chequeo de sesión
     function checkAdminSession() {
       const isAuth = sessionStorage.getItem('hilda_admin_auth');
       if (isAuth === 'true') {
@@ -476,7 +483,6 @@
       if (currentTab === 'equipo') loadAdminEmpleados();
     }
 
-    // 1. Dashboard
     async function loadDashboard() {
       try {
         const res = await fetch('/api/admin/metrics');
@@ -524,7 +530,6 @@
       lucide.createIcons();
     }
 
-    // 2. Productos (ABM)
     async function loadAdminProducts() {
       try {
         const res = await fetch('/api/productos');
@@ -576,24 +581,56 @@
       loadAdminProducts();
     }
 
+    function handleCatSelectChange() {
+      const select = document.getElementById('prodCatSelect');
+      const customInput = document.getElementById('prodCatCustom');
+      if (select.value === '__nueva__') {
+        customInput.classList.remove('hidden');
+        customInput.focus();
+      } else {
+        customInput.classList.add('hidden');
+      }
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64Data = e.target.result;
+        document.getElementById('prodImageBase64').value = base64Data;
+        document.getElementById('imagePreview').src = base64Data;
+        document.getElementById('imagePreviewContainer').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
     function openProductModal(prod = null) {
       document.getElementById('productModal').classList.remove('hidden');
+      document.getElementById('imagePreviewContainer').classList.add('hidden');
+      document.getElementById('prodFileInput').value = '';
+
       if (prod) {
         document.getElementById('productModalTitle').innerText = 'Modificar Producto';
         document.getElementById('prodEditId').value = prod.id;
         document.getElementById('prodId').value = prod.id;
-        document.getElementById('prodId').disabled = true;
         document.getElementById('prodName').value = prod.nombre;
-        document.getElementById('prodCat').value = prod.categoria;
+        document.getElementById('prodCatSelect').value = prod.categoria;
         document.getElementById('prodPrice').value = prod.precio;
         document.getElementById('prodBadge').value = prod.badge || '';
         document.getElementById('prodDesc').value = prod.descripcion || '';
-        document.getElementById('prodImage').value = prod.imagen_url || '';
+        document.getElementById('prodImageBase64').value = prod.imagen_url || '';
+        if (prod.imagen_url) {
+          document.getElementById('imagePreview').src = prod.imagen_url;
+          document.getElementById('imagePreviewContainer').classList.remove('hidden');
+        }
       } else {
         document.getElementById('productModalTitle').innerText = 'Nuevo Producto';
         document.getElementById('prodEditId').value = '';
-        document.getElementById('prodId').disabled = false;
+        // ID automático generado con timestamp aleatorio
+        document.getElementById('prodId').value = 'prod_' + Date.now().toString().slice(-6) + Math.floor(Math.random()*1000).toString();
         document.getElementById('productForm').reset();
+        document.getElementById('prodImageBase64').value = '';
       }
       lucide.createIcons();
     }
@@ -617,14 +654,21 @@
     async function saveProduct(e) {
       e.preventDefault();
       const editId = document.getElementById('prodEditId').value;
+      let categoria = document.getElementById('prodCatSelect').value;
+      if (categoria === '__nueva__') {
+        categoria = document.getElementById('prodCatCustom').value.trim().toLowerCase().replace(/\\s+/g, '-');
+      }
+
+      const imagenUrl = document.getElementById('prodImageBase64').value || 'https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?auto=format&fit=crop&w=800&q=80';
+
       const data = {
         id: document.getElementById('prodId').value.trim(),
         nombre: document.getElementById('prodName').value.trim(),
-        categoria: document.getElementById('prodCat').value,
+        categoria: categoria,
         precio: parseInt(document.getElementById('prodPrice').value),
         badge: document.getElementById('prodBadge').value.trim() || 'Especialidad',
         descripcion: document.getElementById('prodDesc').value.trim(),
-        imagen_url: document.getElementById('prodImage').value.trim()
+        imagen_url: imagenUrl
       };
 
       if (editId) {
@@ -744,7 +788,7 @@
       loadAdminOpiniones();
     }
 
-    // 5. Equipo & Empleados (RBAC)
+    // 5. Equipo (RBAC)
     async function loadAdminEmpleados() {
       try {
         const res = await fetch('/api/empleados');
@@ -813,7 +857,7 @@
       }
     }
 
-    // 6. Usuarios & WhatsApp
+    // 6. Usuarios
     async function loadAdminUsuarios() {
       try {
         const res = await fetch('/api/usuarios');

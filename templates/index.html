@@ -49,14 +49,11 @@
 </head>
 <body class="bg-brand-pinkLight/60 text-brand-dark font-sans antialiased min-h-screen pb-28 selection:bg-brand-pinkAccent selection:text-white">
 
-  <!-- Main Container -->
   <div class="max-w-6xl mx-auto min-h-screen bg-brand-cream shadow-xl sm:my-4 sm:rounded-3xl border border-brand-pinkMuted/50 relative flex flex-col overflow-hidden">
     
-    <!-- Top Header -->
+    <!-- Encabezado -->
     <header class="sticky top-0 z-40 bg-brand-cream/95 backdrop-blur-md border-b border-brand-pinkMuted/60 px-4 sm:px-8 py-3.5 sm:py-4 transition-all">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        
-        <!-- Logo -->
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-3">
             <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-brand-greenDark text-brand-pinkMuted flex items-center justify-center font-serif text-2xl font-bold shadow-md ring-2 ring-brand-pinkAccent/40">
@@ -75,12 +72,11 @@
               <i data-lucide="user" class="w-4 h-4"></i>
             </button>
             <a href="https://instagram.com/hildacafecito" target="_blank" class="p-2 rounded-full bg-brand-pinkLight text-brand-pinkDark">
-              <i data-lucide="instagram" class="w-4 h-4"></i>
+              <i data-lucide="instagram" class="w-5 h-5"></i>
             </a>
           </div>
         </div>
 
-        <!-- Desktop Schedule & Auth -->
         <div class="hidden md:flex items-center gap-3">
           <div class="bg-brand-greenLight/80 px-3.5 py-1.5 rounded-2xl border border-brand-greenMuted/70 text-xs text-brand-greenDark flex flex-col gap-0.5">
             <div>🕒 <strong>Lun a Vie:</strong> 08:00 a 19:30 hs | <strong>Sáb:</strong> 09:00 a 14:00 hs</div>
@@ -91,10 +87,8 @@
             <span id="userAuthName">Ingresar / Registro</span>
           </button>
         </div>
-
       </div>
 
-      <!-- Mobile Schedule -->
       <div class="md:hidden mt-2.5 bg-brand-greenLight/80 px-3 py-1.5 rounded-xl border border-brand-greenMuted/60 text-[11px] text-brand-greenDark flex flex-col gap-0.5 font-medium">
         <div class="flex items-center justify-between">
           <span>🕒 <strong>Lun a Vie:</strong> 08:00 a 19:30 hs</span>
@@ -103,101 +97,88 @@
         <div class="text-[10px] text-brand-greenAccent font-semibold">✨ <strong>Dom y Feriados:</strong> 16:00 a 19:30 hs</div>
       </div>
 
-      <!-- Buscador y Categorías -->
+      <div id="userWelcomeBanner" class="hidden mt-2.5 bg-brand-pinkLight p-2.5 rounded-xl border border-brand-pinkMuted flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">☕</span>
+          <div>
+            <p class="text-xs font-bold text-brand-greenDark">¡Hola, <span id="welcomeUserName"></span>!</p>
+            <p class="text-[10px] text-brand-pinkDark font-semibold">Cupón Activo: <span class="bg-white px-1.5 py-0.5 rounded border border-brand-pinkMuted" id="userCouponCode">HILDA-BIENVENIDA-10</span></p>
+          </div>
+        </div>
+        <button onclick="openOrdersHistoryModal()" class="px-3 py-1 bg-white hover:bg-brand-pinkMuted text-brand-greenDark rounded-lg text-xs font-bold border border-brand-pinkMuted transition-all flex items-center gap-1">
+          <i data-lucide="history" class="w-3.5 h-3.5"></i>
+          <span>Mis Pedidos</span>
+        </button>
+      </div>
+
       <div class="mt-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="relative flex-1 max-w-md">
           <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-greenAccent/60"></i>
           <input type="text" id="searchInput" oninput="handleSearch()" placeholder="Buscar avoscon, flat white, cookie lemon pie..." 
-                 class="w-full bg-white text-sm pl-9 pr-4 py-2 rounded-2xl border border-brand-pinkMuted focus:border-brand-pinkAccent focus:outline-none transition-all placeholder:text-brand-greenAccent/40">
+                 class="w-full bg-white text-sm pl-9 pr-4 py-2 rounded-2xl border border-brand-pinkMuted focus:border-brand-pinkAccent focus:outline-none transition-all">
         </div>
 
         <nav class="flex space-x-2 overflow-x-auto pb-1 no-scrollbar" id="categoryNav">
-          <button onclick="filterCategory('todos')" class="cat-pill active px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-greenDark text-white shadow-sm">
-            ✨ Todos
-          </button>
-          <button onclick="filterCategory('cafes')" class="cat-pill px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-pinkLight text-brand-greenDark hover:bg-brand-pinkMuted">
-            ☕ Cafetería
-          </button>
-          <button onclick="filterCategory('frios')" class="cat-pill px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-pinkLight text-brand-greenDark hover:bg-brand-pinkMuted">
-            🧊 Fríos & Bebidas
-          </button>
-          <button onclick="filterCategory('dulce')" class="cat-pill px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-pinkLight text-brand-greenDark hover:bg-brand-pinkMuted">
-            🥐 Lo Dulce
-          </button>
-          <button onclick="filterCategory('salado')" class="cat-pill px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-pinkLight text-brand-greenDark hover:bg-brand-pinkMuted">
-            🥑 Lo Salado
-          </button>
+          <button onclick="filterCategory('todos')" class="cat-pill active px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-greenDark text-white shadow-sm">✨ Todos</button>
+          <button onclick="filterCategory('cafes')" class="cat-pill px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-pinkLight text-brand-greenDark hover:bg-brand-pinkMuted">☕ Cafetería</button>
+          <button onclick="filterCategory('frios')" class="cat-pill px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-pinkLight text-brand-greenDark hover:bg-brand-pinkMuted">🧊 Fríos & Bebidas</button>
+          <button onclick="filterCategory('dulce')" class="cat-pill px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-pinkLight text-brand-greenDark hover:bg-brand-pinkMuted">🥐 Lo Dulce</button>
+          <button onclick="filterCategory('salado')" class="cat-pill px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap bg-brand-pinkLight text-brand-greenDark hover:bg-brand-pinkMuted">🥑 Lo Salado</button>
         </nav>
       </div>
     </header>
 
-    <!-- BANNERS DINÁMICOS DE PROMOS DEL DÍA / MES -->
     <div id="promosBannerContainer" class="px-4 sm:px-8 pt-4 pb-1 space-y-2.5"></div>
 
-    <!-- Banner Take-Away & Ruleta -->
     <div class="px-4 sm:px-8 pt-2 pb-2">
       <div class="bg-gradient-to-r from-brand-greenDark via-brand-greenAccent to-brand-greenDark rounded-3xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div class="relative z-10 max-w-xl">
-          <span class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-brand-pinkMuted mb-2">
-            ⚡ Take-Away Express (Ipensa & Zona)
-          </span>
+          <span class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-brand-pinkMuted mb-2">⚡ Take-Away Express</span>
           <h2 class="text-lg sm:text-2xl font-serif font-bold leading-snug">Pedí 10 minutos antes y retirá sin fila</h2>
           <p class="text-xs sm:text-sm text-white/85 mt-1">Los productos más pedidos aparecen destacados automáticamente.</p>
         </div>
-
-        <button onclick="openSurpriseModal()" class="relative z-10 bg-brand-pinkLight hover:bg-white text-brand-pinkDark font-extrabold text-xs sm:text-sm py-3 px-5 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 shrink-0">
-          <span>🎲</span>
-          <span>Ruleta del Barista ("Sorpréndeme")</span>
-          <i data-lucide="sparkles" class="w-4 h-4 text-brand-pinkAccent"></i>
+        <button onclick="openSurpriseModal()" class="relative z-10 bg-brand-pinkLight hover:bg-white text-brand-pinkDark font-extrabold text-xs sm:text-sm py-3 px-5 rounded-2xl flex items-center justify-center gap-2 shadow-md">
+          <span>🎲</span><span>Ruleta del Barista ("Sorpréndeme")</span><i data-lucide="sparkles" class="w-4 h-4 text-brand-pinkAccent"></i>
         </button>
       </div>
     </div>
 
-    <!-- Grilla de Productos -->
     <main class="px-4 sm:px-8 py-4 flex-1" id="menuContainer"></main>
 
-    <!-- SECCIÓN DE FORO / OPINIONES DE CLIENTES -->
+    <!-- Reseñas -->
     <section class="px-4 sm:px-8 py-8 bg-brand-pinkLight/30 border-t border-brand-pinkMuted/50 mt-8">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h3 class="font-serif font-bold text-xl sm:text-2xl text-brand-greenDark">Opiniones & Experiencias ✨</h3>
           <p class="text-xs sm:text-sm text-brand-greenAccent mt-0.5">Qué dicen quienes disfrutan sus pausas en Hilda Cafecito.</p>
         </div>
-        <button onclick="openReviewModal()" class="px-4 py-2.5 rounded-2xl bg-brand-greenDark text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs hover:bg-brand-greenAccent transition-all self-start sm:self-auto">
+        <button onclick="openReviewModal()" class="px-4 py-2.5 rounded-2xl bg-brand-greenDark text-white text-xs font-bold flex items-center gap-2 shadow-xs hover:bg-brand-greenAccent">
           <i data-lucide="message-square-plus" class="w-4 h-4"></i>
           <span>Dejar mi opinión</span>
         </button>
       </div>
-
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="reviewsContainer"></div>
     </section>
 
-    <!-- Barra Flotante Carrito -->
+    <!-- Carrito Flotante -->
     <div id="cartBar" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-md z-40 transition-all duration-300 transform translate-y-28 opacity-0 pointer-events-none">
-      <button onclick="openCartModal()" class="w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-3.5 px-5 rounded-2xl shadow-2xl flex items-center justify-between transition-all active:scale-95 ring-2 ring-white/50">
+      <button onclick="openCartModal()" class="w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-3.5 px-5 rounded-2xl shadow-2xl flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <div class="bg-white/20 px-2.5 py-1 rounded-xl text-xs font-black tracking-wide" id="cartCountBadge">0 ítems</div>
+          <div class="bg-white/20 px-2.5 py-1 rounded-xl text-xs font-black" id="cartCountBadge">0 ítems</div>
           <span class="text-sm font-bold">Ver Comanda Take-Away</span>
         </div>
-        <div class="flex items-center gap-1 text-base font-extrabold" id="cartTotalText">
-          $0
-          <i data-lucide="chevron-right" class="w-5 h-5"></i>
-        </div>
+        <div class="flex items-center gap-1 text-base font-extrabold" id="cartTotalText">$0 <i data-lucide="chevron-right" class="w-5 h-5"></i></div>
       </button>
     </div>
-
   </div>
 
-  <!-- MODAL: Story / Reel Viewer -->
+  <!-- MODAL: Story / Reel Viewer (Con Bloqueo Estricto de Stock) -->
   <div id="storyModal" class="fixed inset-0 z-50 bg-black/95 backdrop-blur-md hidden flex items-center justify-center p-0 sm:p-4">
     <div class="w-full max-w-md h-full sm:h-[90vh] sm:rounded-3xl bg-brand-dark text-white relative flex flex-col justify-between overflow-hidden shadow-2xl">
       <div class="absolute top-0 left-0 right-0 z-30 p-4 pt-6 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-full bg-brand-pinkAccent text-white flex items-center justify-center font-bold text-xs">H</div>
-          <div>
-            <p class="text-xs font-bold" id="storyModalTitle">Café</p>
-            <p class="text-[10px] text-white/70">Hilda Cafecito Story</p>
-          </div>
+          <div><p class="text-xs font-bold" id="storyModalTitle">Café</p><p class="text-[10px] text-white/70">Hilda Cafecito Story</p></div>
         </div>
         <button onclick="closeStoryModal()" class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
@@ -215,25 +196,21 @@
           </div>
           <span class="text-xl font-black text-brand-pinkMuted" id="storyModalPrice">$0</span>
         </div>
-
-        <p class="text-xs text-white/85 mb-4 leading-relaxed" id="storyModalDesc"></p>
-
-        <button id="storyModalAddBtn" class="w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg">
-          <i data-lucide="plus" class="w-4 h-4"></i>
-          <span>Sumar a la comanda</span>
+        <p class="text-xs text-white/85 mb-4" id="storyModalDesc"></p>
+        <button id="storyModalAddBtn" class="w-full font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg transition-all">
+          <i data-lucide="plus" class="w-4 h-4"></i><span id="storyModalAddBtnText">Sumar a la comanda</span>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: Ruleta del Barista -->
+  <!-- MODAL: Ruleta -->
   <div id="surpriseModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted text-center relative">
       <button onclick="closeSurpriseModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
       <span class="text-3xl mb-1 inline-block">🎲</span>
       <h3 class="font-serif font-bold text-xl text-brand-greenDark">Ruleta del Barista</h3>
-      <p class="text-xs text-brand-greenAccent mt-1 mb-4">Combo sugerido especialmente para este momento:</p>
-
+      <p class="text-xs text-brand-greenAccent mt-1 mb-4">Combo sugerido disponible hoy:</p>
       <div class="space-y-2 mb-5 text-left">
         <div class="p-2.5 bg-brand-pinkLight/70 rounded-2xl flex items-center justify-between text-xs border border-brand-pinkMuted/60">
           <div class="flex items-center gap-2"><span>☕</span><span class="font-bold text-brand-greenDark" id="slotDrink">Flat White</span></div>
@@ -248,141 +225,103 @@
           <span class="font-black text-brand-pinkDark" id="slotSweetPrice">$4.000</span>
         </div>
       </div>
-
       <div class="space-y-2">
-        <button onclick="spinSurprise()" class="w-full bg-brand-greenLight text-brand-greenDark font-bold py-2 px-4 rounded-xl text-xs flex items-center justify-center gap-1">
-          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-          <span>Girar de nuevo</span>
-        </button>
-        <button onclick="addSurpriseComboToCart()" class="w-full bg-brand-pinkDark text-white font-bold py-2.5 px-4 rounded-xl text-xs">
-          Sumar combo al carrito ✨
-        </button>
+        <button onclick="spinSurprise()" class="w-full bg-brand-greenLight text-brand-greenDark font-bold py-2 px-4 rounded-xl text-xs">Girar de nuevo</button>
+        <button onclick="addSurpriseComboToCart()" class="w-full bg-brand-pinkDark text-white font-bold py-2.5 px-4 rounded-xl text-xs">Sumar combo ✨</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: Carrito Take-Away (Sin descuentos) -->
+  <!-- MODAL: Carrito -->
   <div id="cartModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full max-w-md bg-brand-cream rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col shadow-2xl border border-brand-pinkMuted overflow-hidden">
       <div class="p-4 border-b border-brand-pinkMuted/60 flex items-center justify-between bg-white">
         <h3 class="font-serif font-bold text-lg text-brand-greenDark">Tu Comanda Take-Away</h3>
         <button onclick="closeCartModal()" class="p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-
       <div class="p-4 overflow-y-auto flex-1 space-y-2.5" id="cartItemsList"></div>
-
       <div class="p-4 bg-brand-pinkLight/50 border-t border-brand-pinkMuted space-y-2.5">
         <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[10px] font-bold text-brand-greenDark uppercase mb-0.5">Tu Nombre</label>
-            <input type="text" id="custName" placeholder="Ej: Lucio" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-brand-greenDark uppercase mb-0.5">¿Cuándo retirás?</label>
-            <select id="custTime" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
-              <option value="En 10 minutos">En 10 minutos ⚡</option>
-              <option value="En 15-20 minutos">En 15-20 minutos</option>
-              <option value="En 30 minutos">En 30 minutos</option>
-              <option value="Ya estoy en el local">Ya estoy en el local</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-[10px] font-bold text-brand-greenDark uppercase mb-0.5">Medio de Pago</label>
-          <select id="custPayment" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
-            <option value="Efectivo">Efectivo en mostrador</option>
-            <option value="Cuenta DNI">Cuenta DNI</option>
-            <option value="Mercado Pago">Mercado Pago / Transferencia</option>
+          <input type="text" id="custName" placeholder="Tu Nombre" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+          <select id="custTime" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+            <option value="En 10 minutos">En 10 minutos ⚡</option>
+            <option value="En 15-20 minutos">En 15-20 minutos</option>
+            <option value="En 30 minutos">En 30 minutos</option>
+            <option value="Ya estoy en el local">Ya estoy en el local</option>
           </select>
         </div>
-
-        <input type="text" id="custNotes" placeholder="Aclaraciones (Ej: Café bien caliente, sin semillas...)" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-medium">
-
+        <select id="custPayment" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+          <option value="Efectivo">Efectivo en mostrador</option>
+          <option value="Cuenta DNI">Cuenta DNI</option>
+          <option value="Mercado Pago">Mercado Pago / Transferencia</option>
+        </select>
+        <input type="text" id="custNotes" placeholder="Aclaraciones..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
         <div class="flex items-center justify-between pt-1">
-          <span class="text-xs font-bold text-brand-greenDark">Total estimado:</span>
+          <span class="text-xs font-bold text-brand-greenDark">Total:</span>
           <span class="text-lg font-black text-brand-greenDark" id="modalCartTotal">$0</span>
         </div>
-
         <button onclick="sendOrderWhatsApp()" class="w-full bg-[#25D366] text-white font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-md">
-          <i data-lucide="message-circle" class="w-5 h-5"></i>
-          <span>Enviar Comanda a WhatsApp</span>
+          <i data-lucide="message-circle" class="w-5 h-5"></i><span>Enviar Comanda a WhatsApp</span>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: Dejar Opinión / Reseña -->
+  <!-- MODAL: Opinión & Google Reviews -->
   <div id="reviewModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative">
       <button onclick="closeReviewModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
       <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-1">Tu Experiencia en Hilda ✨</h3>
       <p class="text-xs text-brand-greenAccent mb-4">Contanos qué te pareció el café y la pastelería.</p>
-
       <form onsubmit="submitReview(event)" class="space-y-3">
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Tu Nombre</label>
-          <input type="text" id="revName" required placeholder="Ej: Sofía" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
-        </div>
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Calificación</label>
-          <select id="revRating" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-bold text-amber-500">
-            <option value="5">★★★★★ (5 estrellas - Excelente)</option>
-            <option value="4">★★★★☆ (4 estrellas - Muy bueno)</option>
-            <option value="3">★★★☆☆ (3 estrellas - Bueno)</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Tu Comentario</label>
-          <textarea id="revComment" required rows="3" placeholder="El café estaba riquísimo y el avoscon increíble..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted"></textarea>
-        </div>
-        <button type="submit" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-2.5 rounded-xl text-xs">
-          Publicar Opinión
-        </button>
+        <input type="text" id="revName" required placeholder="Tu Nombre" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+        <select id="revRating" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted font-bold text-amber-500">
+          <option value="5">★★★★★ (5 estrellas - Excelente)</option>
+          <option value="4">★★★★☆ (4 estrellas - Muy bueno)</option>
+          <option value="3">★★★☆☆ (3 estrellas - Bueno)</option>
+        </select>
+        <textarea id="revComment" required rows="3" placeholder="Tu comentario..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted"></textarea>
+        <button type="submit" class="w-full bg-brand-greenDark text-white font-bold py-2.5 rounded-xl text-xs">Publicar Opinión</button>
       </form>
     </div>
   </div>
 
-  <!-- MODAL: Login / Registro Opcional -->
+  <!-- MODAL: Historial -->
+  <div id="ordersHistoryModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative max-h-[85vh] flex flex-col">
+      <button onclick="closeOrdersHistoryModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
+      <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-1">Mis Pedidos Anteriores</h3>
+      <div class="overflow-y-auto flex-1 space-y-3" id="userOrdersListContainer"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Auth -->
   <div id="authModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative">
       <button onclick="closeAuthModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
       <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-1" id="authModalTitle">Iniciar Sesión</h3>
-      <p class="text-xs text-brand-greenAccent mb-4" id="authModalSubtitle">Guardá tus datos para pedir más rápido.</p>
-
+      <p class="text-xs text-brand-greenAccent mb-4" id="authModalSubtitle">Guardá tus datos y recibí tu <strong>Cupón de Bienvenida</strong>.</p>
       <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
         <div id="authNameField" class="hidden">
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Nombre Completo</label>
-          <input type="text" id="authName" placeholder="Tu Nombre" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+          <input type="text" id="authName" placeholder="Nombre Completo" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
         </div>
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Email</label>
-          <input type="email" id="authEmail" required placeholder="tuemail@gmail.com" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
-        </div>
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Contraseña</label>
-          <input type="password" id="authPass" required placeholder="••••••••" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
-        </div>
+        <input type="email" id="authEmail" required placeholder="tuemail@gmail.com" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+        <input type="password" id="authPass" required placeholder="••••••••" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
         <div id="authPhoneField" class="hidden">
-          <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Teléfono / WhatsApp</label>
-          <input type="text" id="authPhone" placeholder="2216280412" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+          <input type="text" id="authPhone" placeholder="Teléfono para promos" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
         </div>
-
-        <button type="submit" class="w-full bg-brand-greenDark text-white font-bold py-2.5 rounded-xl text-xs" id="authSubmitBtn">
-          Ingresar
-        </button>
+        <button type="submit" class="w-full bg-brand-greenDark text-white font-bold py-2.5 rounded-xl text-xs" id="authSubmitBtn">Ingresar</button>
       </form>
-
       <div class="mt-3 text-center">
-        <button onclick="toggleAuthMode()" class="text-xs font-bold text-brand-pinkDark hover:underline" id="authToggleBtn">
-          ¿No tenés cuenta? Registrate acá
-        </button>
+        <button onclick="toggleAuthMode()" class="text-xs font-bold text-brand-pinkDark hover:underline" id="authToggleBtn">¿No tenés cuenta? Registrate acá y obtené tu promo</button>
       </div>
     </div>
   </div>
 
   <script>
     const HILDA_PHONE = '5492216280412';
+    const GOOGLE_REVIEWS_URL = 'https://search.google.com/local/writereview?placeid=ChIJ...'; 
+
     let MENU = [];
     let cart = [];
     let currentFilter = 'todos';
@@ -395,6 +334,11 @@
         document.getElementById('custName').value = currentUser.nombre;
         const authNameEl = document.getElementById('userAuthName');
         if (authNameEl) authNameEl.innerText = currentUser.nombre;
+        document.getElementById('userWelcomeBanner').classList.remove('hidden');
+        document.getElementById('welcomeUserName').innerText = currentUser.nombre;
+        if (currentUser.cupon_bienvenida) {
+          document.getElementById('userCouponCode').innerText = currentUser.cupon_bienvenida;
+        }
       }
       await loadPromos();
       await loadProducts();
@@ -420,8 +364,6 @@
               </div>
             </div>
           `).join('');
-        } else {
-          container.innerHTML = '';
         }
       } catch(e) { console.log(e); }
     }
@@ -452,107 +394,60 @@
               <span class="text-[10px] text-brand-greenAccent mt-3 block font-semibold">${r.fecha.split(' ')[0]}</span>
             </div>
           `).join('');
-        } else {
-          container.innerHTML = '<p class="text-xs text-gray-500 col-span-3">Sé el primero en dejar una opinión.</p>';
         }
       } catch(e) { console.log(e); }
     }
 
-// 1. Renderizado de tarjetas con bloqueo visual de stock
-function renderMenu() {
-  const container = document.getElementById('menuContainer');
-  const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
-  
-  const filtered = MENU.filter(item => {
-    const matchesCat = currentFilter === 'todos' || item.categoria === currentFilter;
-    const matchesSearch = item.nombre.toLowerCase().includes(searchTerm) || item.descripcion.toLowerCase().includes(searchTerm);
-    return matchesCat && matchesSearch;
-  });
+    function renderMenu() {
+      const container = document.getElementById('menuContainer');
+      const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+      
+      const filtered = MENU.filter(item => {
+        const matchesCat = currentFilter === 'todos' || item.categoria === currentFilter;
+        const matchesSearch = item.nombre.toLowerCase().includes(searchTerm) || item.descripcion.toLowerCase().includes(searchTerm);
+        return matchesCat && matchesSearch;
+      });
 
-  container.innerHTML = `
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-      ${filtered.map(item => {
-        const isDispo = item.disponible === 1 || item.disponible === true;
-        return `
-        <div class="bg-white rounded-3xl p-3 shadow-xs hover:shadow-md border border-brand-pinkMuted/50 transition-all flex flex-col justify-between group ${!isDispo ? 'opacity-50 grayscale' : ''}">
-          <div onclick="openStoryModal('${item.id}')" class="relative w-full aspect-square rounded-2xl overflow-hidden cursor-pointer bg-brand-pinkLight">
-            <img src="${item.imagen_url}" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-            <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
-            <span class="absolute top-2.5 left-2.5 ${isDispo ? 'bg-brand-pinkLight/95 text-brand-pinkDark' : 'bg-red-100 text-red-700 font-black'} backdrop-blur-md text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-xs border border-brand-pinkMuted/60">
-              ${isDispo ? item.badge : 'Agotado'}
-            </span>
-            <button class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full bg-black/40 text-white flex items-center justify-center backdrop-blur-sm group-hover:bg-brand-pinkDark transition-colors">
-              <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
-            </button>
-          </div>
-
-          <div class="pt-2.5 flex-1 flex flex-col justify-between">
-            <div onclick="openStoryModal('${item.id}')" class="cursor-pointer">
-              <h4 class="font-serif font-bold text-sm sm:text-base text-brand-greenDark leading-snug line-clamp-1">${item.nombre}</h4>
-              <p class="text-[11px] text-brand-greenDark/70 line-clamp-2 mt-0.5 leading-tight">${item.descripcion}</p>
-            </div>
-
-            <div class="flex items-center justify-between mt-3 pt-2 border-t border-brand-pinkLight">
-              <span class="text-xs sm:text-sm font-black text-brand-pinkDark">$${item.precio.toLocaleString('es-AR')}</span>
-              ${isDispo ? `
-                <button onclick="addToCart('${item.id}')" class="bg-brand-greenLight hover:bg-brand-greenDark hover:text-white text-brand-greenDark text-xs font-bold w-8 h-8 rounded-xl flex items-center justify-center transition-colors active:scale-90 shadow-xs">
-                  <i data-lucide="plus" class="w-4 h-4"></i>
+      container.innerHTML = `
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          ${filtered.map(item => {
+            const isDispo = item.disponible === 1 || item.disponible === true;
+            return `
+            <div class="bg-white rounded-3xl p-3 shadow-xs hover:shadow-md border border-brand-pinkMuted/50 transition-all flex flex-col justify-between group ${!isDispo ? 'opacity-50 grayscale' : ''}">
+              <div onclick="openStoryModal('${item.id}')" class="relative w-full aspect-square rounded-2xl overflow-hidden cursor-pointer bg-brand-pinkLight">
+                <img src="${item.imagen_url}" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+                <span class="absolute top-2.5 left-2.5 ${isDispo ? 'bg-brand-pinkLight/95 text-brand-pinkDark' : 'bg-red-100 text-red-700 font-black'} backdrop-blur-md text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-xs border border-brand-pinkMuted/60">
+                  ${isDispo ? item.badge : 'Agotado'}
+                </span>
+                <button class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full bg-black/40 text-white flex items-center justify-center backdrop-blur-sm group-hover:bg-brand-pinkDark transition-colors">
+                  <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
                 </button>
-              ` : `
-                <span class="text-[10px] font-black text-rose-600 bg-rose-50 px-2 py-1 rounded-lg">Sin stock</span>
-              `}
+              </div>
+
+              <div class="pt-2.5 flex-1 flex flex-col justify-between">
+                <div onclick="openStoryModal('${item.id}')" class="cursor-pointer">
+                  <h4 class="font-serif font-bold text-sm sm:text-base text-brand-greenDark leading-snug line-clamp-1">${item.nombre}</h4>
+                  <p class="text-[11px] text-brand-greenDark/70 line-clamp-2 mt-0.5 leading-tight">${item.descripcion}</p>
+                </div>
+
+                <div class="flex items-center justify-between mt-3 pt-2 border-t border-brand-pinkLight">
+                  <span class="text-xs sm:text-sm font-black text-brand-pinkDark">$${item.precio.toLocaleString('es-AR')}</span>
+                  ${isDispo ? `
+                    <button onclick="addToCart('${item.id}')" class="bg-brand-greenLight hover:bg-brand-greenDark hover:text-white text-brand-greenDark text-xs font-bold w-8 h-8 rounded-xl flex items-center justify-center transition-colors active:scale-90 shadow-xs">
+                      <i data-lucide="plus" class="w-4 h-4"></i>
+                    </button>
+                  ` : `
+                    <span class="text-[10px] font-black text-rose-600 bg-rose-50 px-2 py-1 rounded-lg">Sin stock</span>
+                  `}
+                </div>
+              </div>
             </div>
-          </div>
+          `}).join('')}
         </div>
-      `}).join('')}
-    </div>
-  `;
-  lucide.createIcons();
-}
-
-// 2. Bloqueo estricto al intentar agregar al carrito
-function addToCart(productId) {
-  const product = MENU.find(p => p.id === productId);
-  if (!product || product.disponible === 0) {
-    alert(`El producto '${product ? product.nombre : ''}' se encuentra temporalmente agotado.`);
-    return;
-  }
-  const existing = cart.find(item => item.id === productId);
-  if (existing) { existing.qty += 1; } else { cart.push({ ...product, qty: 1 }); }
-  updateCartUI();
-}
-
-// 3. Botón condicional en la Story
-function openStoryModal(productId) {
-  const product = MENU.find(p => p.id === productId);
-  if (!product) return;
-  currentStoryProduct = product;
-  const isDispo = product.disponible === 1 || product.disponible === true;
-
-  document.getElementById('storyModalTitle').innerText = product.nombre;
-  document.getElementById('storyModalBadge').innerText = isDispo ? product.badge : 'Agotado';
-  document.getElementById('storyModalName').innerText = product.nombre;
-  document.getElementById('storyModalPrice').innerText = `$${product.precio.toLocaleString('es-AR')}`;
-  document.getElementById('storyModalDesc').innerText = product.descripcion;
-  document.getElementById('storyModalImage').src = product.imagen_url;
-
-  const addBtn = document.getElementById('storyModalAddBtn');
-  const addBtnText = document.getElementById('storyModalAddBtnText');
-
-  if (isDispo) {
-    addBtn.className = "w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg";
-    addBtnText.innerText = "Sumar a la comanda";
-    addBtn.disabled = false;
-    addBtn.onclick = () => { addToCart(product.id); closeStoryModal(); };
-  } else {
-    addBtn.className = "w-full bg-gray-500 text-gray-300 font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 cursor-not-allowed";
-    addBtnText.innerText = "Temporalmente Agotado";
-    addBtn.disabled = true;
-  }
-
-  document.getElementById('storyModal').classList.remove('hidden');
-  lucide.createIcons();
-}
+      `;
+      lucide.createIcons();
+    }
 
     function filterCategory(cat) {
       currentFilter = cat;
@@ -567,9 +462,13 @@ function openStoryModal(productId) {
 
     function handleSearch() { renderMenu(); }
 
+    // Carrito con Bloqueo Estricto de Stock
     function addToCart(productId) {
       const product = MENU.find(p => p.id === productId);
-      if (!product) return;
+      if (!product || product.disponible === 0) {
+        alert(`El producto '${product ? product.nombre : ''}' se encuentra agotado.`);
+        return;
+      }
       const existing = cart.find(item => item.id === productId);
       if (existing) { existing.qty += 1; } else { cart.push({ ...product, qty: 1 }); }
       updateCartUI();
@@ -636,13 +535,30 @@ function openStoryModal(productId) {
     function openStoryModal(productId) {
       const product = MENU.find(p => p.id === productId);
       if (!product) return;
+      currentStoryProduct = product;
+      const isDispo = product.disponible === 1 || product.disponible === true;
+
       document.getElementById('storyModalTitle').innerText = product.nombre;
-      document.getElementById('storyModalBadge').innerText = product.badge;
+      document.getElementById('storyModalBadge').innerText = isDispo ? product.badge : 'Agotado';
       document.getElementById('storyModalName').innerText = product.nombre;
       document.getElementById('storyModalPrice').innerText = `$${product.precio.toLocaleString('es-AR')}`;
       document.getElementById('storyModalDesc').innerText = product.descripcion;
       document.getElementById('storyModalImage').src = product.imagen_url;
-      document.getElementById('storyModalAddBtn').onclick = () => { addToCart(product.id); closeStoryModal(); };
+
+      const addBtn = document.getElementById('storyModalAddBtn');
+      const addBtnText = document.getElementById('storyModalAddBtnText');
+
+      if (isDispo) {
+        addBtn.className = "w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg";
+        addBtnText.innerText = "Sumar a la comanda";
+        addBtn.disabled = false;
+        addBtn.onclick = () => { addToCart(product.id); closeStoryModal(); };
+      } else {
+        addBtn.className = "w-full bg-gray-600 text-gray-300 font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 cursor-not-allowed";
+        addBtnText.innerText = "Temporalmente Agotado";
+        addBtn.disabled = true;
+      }
+
       document.getElementById('storyModal').classList.remove('hidden');
       lucide.createIcons();
     }
@@ -653,19 +569,26 @@ function openStoryModal(productId) {
 
     let currentSurpriseCombo = [];
     function spinSurprise() {
-      const drinks = MENU.filter(m => m.categoria === 'cafes' || m.categoria === 'frios');
-      const savories = MENU.filter(m => m.categoria === 'salado');
-      const sweets = MENU.filter(m => m.categoria === 'dulce');
+      const drinks = MENU.filter(m => (m.categoria === 'cafes' || m.categoria === 'frios') && m.disponible === 1);
+      const savories = MENU.filter(m => m.categoria === 'salado' && m.disponible === 1);
+      const sweets = MENU.filter(m => m.categoria === 'dulce' && m.disponible === 1);
       const rDrink = drinks[Math.floor(Math.random() * drinks.length)];
       const rSavory = savories[Math.floor(Math.random() * savories.length)];
       const rSweet = sweets[Math.floor(Math.random() * sweets.length)];
-      currentSurpriseCombo = [rDrink, rSavory, rSweet];
-      document.getElementById('slotDrink').innerText = rDrink.nombre;
-      document.getElementById('slotDrinkPrice').innerText = `$${rDrink.precio.toLocaleString('es-AR')}`;
-      document.getElementById('slotSavory').innerText = rSavory.nombre;
-      document.getElementById('slotSavoryPrice').innerText = `$${rSavory.precio.toLocaleString('es-AR')}`;
-      document.getElementById('slotSweet').innerText = rSweet.nombre;
-      document.getElementById('slotSweetPrice').innerText = `$${rSweet.precio.toLocaleString('es-AR')}`;
+      currentSurpriseCombo = [rDrink, rSavory, rSweet].filter(Boolean);
+
+      if (rDrink) {
+        document.getElementById('slotDrink').innerText = rDrink.nombre;
+        document.getElementById('slotDrinkPrice').innerText = `$${rDrink.precio.toLocaleString('es-AR')}`;
+      }
+      if (rSavory) {
+        document.getElementById('slotSavory').innerText = rSavory.nombre;
+        document.getElementById('slotSavoryPrice').innerText = `$${rSavory.precio.toLocaleString('es-AR')}`;
+      }
+      if (rSweet) {
+        document.getElementById('slotSweet').innerText = rSweet.nombre;
+        document.getElementById('slotSweetPrice').innerText = `$${rSweet.precio.toLocaleString('es-AR')}`;
+      }
     }
 
     function addSurpriseComboToCart() {
@@ -682,7 +605,7 @@ function openStoryModal(productId) {
       const total = cart.reduce((sum, item) => sum + (item.precio * item.qty), 0);
 
       try {
-        await fetch('/api/pedidos', {
+        const res = await fetch('/api/pedidos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -700,6 +623,11 @@ function openStoryModal(productId) {
             }))
           })
         });
+        const result = await res.json();
+        if (!res.ok) {
+          alert(`Aviso: ${result.detail || 'Hubo un error con el stock de algún producto'}`);
+          return;
+        }
       } catch(e) { console.log(e); }
 
       let msg = `☕ *NUEVO PEDIDO TAKE-AWAY - HILDA CAFECITO*\n`;
@@ -724,20 +652,86 @@ function openStoryModal(productId) {
 
     async function submitReview(e) {
       e.preventDefault();
+      const rating = parseInt(document.getElementById('revRating').value);
+      const name = document.getElementById('revName').value.trim();
+      const comment = document.getElementById('revComment').value.trim();
+
       const data = {
         usuario_id: currentUser ? currentUser.id : null,
-        cliente_nombre: document.getElementById('revName').value.trim(),
-        calificacion: parseInt(document.getElementById('revRating').value),
-        comentario: document.getElementById('revComment').value.trim()
+        cliente_nombre: name,
+        calificacion: rating,
+        comentario: comment
       };
+
       await fetch('/api/opiniones', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
+
       closeReviewModal();
-      alert('¡Gracias por tu opinión!');
       loadReviews();
+
+      if (rating >= 4) {
+        if (confirm('¡Muchas gracias por tu reseña excelente! 🌟 ¿Te gustaría compartir tus 5 estrellas también en Google Maps de Hilda Cafecito?')) {
+          window.open(GOOGLE_REVIEWS_URL, '_blank');
+        }
+      } else {
+        alert('¡Gracias por tu mensaje! Tu opinión nos ayuda a seguir mejorando día a día.');
+      }
+    }
+
+    function openOrdersHistoryModal() {
+      if (!currentUser) return;
+      loadUserOrders();
+      document.getElementById('ordersHistoryModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeOrdersHistoryModal() { document.getElementById('ordersHistoryModal').classList.add('hidden'); }
+
+    async function loadUserOrders() {
+      try {
+        const res = await fetch(`/api/usuarios/${currentUser.id}/pedidos`);
+        const orders = await res.json();
+        const container = document.getElementById('userOrdersListContainer');
+
+        if (orders.length === 0) {
+          container.innerHTML = '<p class="text-xs text-gray-500 py-6 text-center">Aún no registraste pedidos con tu cuenta.</p>';
+          return;
+        }
+
+        container.innerHTML = orders.map(ord => `
+          <div class="bg-white p-3.5 rounded-2xl border border-brand-pinkMuted shadow-xs">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold text-xs text-brand-greenDark">Comanda #${ord.id}</span>
+              <span class="text-[10px] text-gray-400 font-semibold">${ord.fecha.split(' ')[0]}</span>
+            </div>
+            <div class="text-[11px] text-gray-600 space-y-0.5 my-2">
+              ${ord.items.map(it => `<div>• ${it.cantidad}x ${it.nombre_item}</div>`).join('')}
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-brand-pinkLight">
+              <span class="text-xs font-black text-brand-pinkDark">$${ord.total.toLocaleString('es-AR')}</span>
+              <button onclick="repeatOrder(${JSON.stringify(ord.items).replace(/"/g, '&quot;')})" class="px-2.5 py-1 bg-brand-greenLight hover:bg-brand-greenMuted text-brand-greenDark text-[11px] font-bold rounded-lg transition-all">
+                Repetir Pedido 🔄
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch(e) { console.log(e); }
+      lucide.createIcons();
+    }
+
+    function repeatOrder(items) {
+      closeOrdersHistoryModal();
+      cart = [];
+      items.forEach(it => {
+        const p = MENU.find(m => m.id === it.producto_id);
+        if (p && p.disponible === 1) {
+          cart.push({ ...p, qty: it.cantidad });
+        }
+      });
+      updateCartUI();
+      openCartModal();
     }
 
     function openAuthModal() { document.getElementById('authModal').classList.remove('hidden'); }
@@ -746,11 +740,11 @@ function openStoryModal(productId) {
     function toggleAuthMode() {
       isRegisterMode = !isRegisterMode;
       document.getElementById('authModalTitle').innerText = isRegisterMode ? 'Crear Cuenta' : 'Iniciar Sesión';
-      document.getElementById('authModalSubtitle').innerText = isRegisterMode ? 'Registrate para guardar tus preferencias.' : 'Guardá tus datos para pedir más rápido.';
+      document.getElementById('authModalSubtitle').innerHTML = isRegisterMode ? 'Registrate para recibir tu <strong>Cupón de Bienvenida</strong> y guardar tus pedidos.' : 'Guardá tus datos para pedir más rápido.';
       document.getElementById('authNameField').classList.toggle('hidden', !isRegisterMode);
       document.getElementById('authPhoneField').classList.toggle('hidden', !isRegisterMode);
-      document.getElementById('authSubmitBtn').innerText = isRegisterMode ? 'Registrarme' : 'Ingresar';
-      document.getElementById('authToggleBtn').innerText = isRegisterMode ? '¿Ya tenés cuenta? Iniciá sesión' : '¿No tenés cuenta? Registrate acá';
+      document.getElementById('authSubmitBtn').innerText = isRegisterMode ? 'Registrarme & Obtener Promo' : 'Ingresar';
+      document.getElementById('authToggleBtn').innerText = isRegisterMode ? '¿Ya tenés cuenta? Iniciá sesión' : '¿No tenés cuenta? Registrate acá y obtené tu promo';
     }
 
     async function handleAuthSubmit(e) {
@@ -770,7 +764,7 @@ function openStoryModal(productId) {
           const user = await res.json();
           currentUser = user;
           localStorage.setItem('hilda_user', JSON.stringify(user));
-          alert(`¡Bienvenido ${user.nombre}!`);
+          alert(`¡Bienvenido ${user.nombre}! Tu cupón de bienvenida es: ${user.cupon_bienvenida}`);
           location.reload();
         } else {
           alert('Error: el email ya está registrado.');

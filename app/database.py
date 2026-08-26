@@ -11,6 +11,17 @@ def get_db():
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
+def migrar_columnas_faltantes(conn):
+    columnas_esperadas ={
+        "usuarios": {"cupon_bienvenida": "TEXT DEFAULT 'HILDA-BIENVENIDA-10'"},
+    }
+    for tabla, columnas in columnas_esperadas.items():
+        existentes = {fila["name"] for fila in conn.execute(f"PRAGMA tabla_info({tabla})")}
+        for columna, definicion in columnas.items():
+            if columna not in existentes:
+                conn.execute(f"ALTER TABLE {tabla} ADD COLUMN {columna} {definicion}")
+                print(f"Migracion: agregada columna '{columna}' a '{tabla}'")
+
 def crear_tablas():
     conn = get_db()
     cursor = conn.cursor()
@@ -125,6 +136,8 @@ def crear_tablas():
         INSERT OR IGNORE INTO empleados (id, nombre, usuario, password_hash, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas)
         VALUES (1, 'Dueño / Super Admin', 'admin', ?, 'superadmin', 1, 1, 1, 1);
     """, (pwd_superadmin,))
+
+    migrar_columnas_faltantes(conn)
 
     conn.commit()
     conn.close()

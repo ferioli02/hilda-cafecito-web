@@ -3,7 +3,7 @@ import os
 import hashlib
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_NAME = os.path.join(BASE_DIR, "hilda_cafecito.db")
+DB_NAME = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "hilda_cafecito.db"))
 
 def get_db():
     conn = sqlite3.connect(DB_NAME)
@@ -19,8 +19,12 @@ def migrar_columnas_faltantes(conn):
         existentes = {fila["name"] for fila in conn.execute(f"PRAGMA tabla_info({tabla})")}
         for columna, definicion in columnas.items():
             if columna not in existentes:
-                conn.execute(f"ALTER TABLE {tabla} ADD COLUMN {columna} {definicion}")
-                print(f"Migracion: agregada columna '{columna}' a '{tabla}'")
+                try:
+                    conn.execute(f"ALTER TABLE {tabla} ADD COLUMN {columna} {definicion}")
+                    print(f"Migración: agregada columna '{columna}' a '{tabla}'")
+                except sqlite3.OperationalError as e:
+                    if "duplicate column name" not in str(e):
+                        raise
 
 def crear_tablas():
     conn = get_db()

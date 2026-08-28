@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import os
 
 from app.database import crear_tablas
+from app.seed import sembrar_si_vacio
 from app.schemas import (
     EmpleadoLoginSchema, EmpleadoCreateSchema,
     ProductoCreate, ProductoUpdate, CambiarStockSchema,
@@ -32,7 +33,7 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 @app.on_event("startup")
 def startup():
     crear_tablas()
-
+    sembrar_si_vacio()
 # --- VISTAS HTML ---
 
 # 1. Menú público del cliente

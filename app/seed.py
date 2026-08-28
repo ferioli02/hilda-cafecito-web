@@ -225,5 +225,15 @@ def sembrar_productos():
     conn.close()
     print(f"¡Semilla completada! Total de productos en la base de datos: {total}")
 
+def sembrar_si_vacio():
+    conn = get_db()
+    total = conn.execute("SELECT COUNT(*) as total FROM productos").fetchone()["total"]
+    conn.close()
+    if total == 0:
+        print("Seed automático: la tabla productos está vacía, cargando productos iniciales...")
+        sembrar_productos()
+    else:
+        print(f"Seed automático: ya hay {total} productos, no se toca nada.")
+        
 if __name__ == "__main__":
     sembrar_productos()

@@ -105,12 +105,16 @@
             <p class="text-[10px] text-brand-pinkDark font-semibold">Cupón Activo: <span class="bg-white px-1.5 py-0.5 rounded border border-brand-pinkMuted" id="userCouponCode">HILDA-BIENVENIDA-10</span></p>
           </div>
         </div>
+               <div class="flex items-center gap-1.5">
         <button onclick="openOrdersHistoryModal()" class="px-3 py-1 bg-white hover:bg-brand-pinkMuted text-brand-greenDark rounded-lg text-xs font-bold border border-brand-pinkMuted transition-all flex items-center gap-1">
           <i data-lucide="history" class="w-3.5 h-3.5"></i>
           <span>Mis Pedidos</span>
         </button>
+        <button onclick="cerrarSesion()" class="px-2.5 py-1 bg-white hover:bg-red-50 text-red-500 rounded-lg text-xs font-bold border border-brand-pinkMuted transition-all" title="Cerrar sesión">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+        </button>
       </div>
-
+    </div>
       <div class="mt-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="relative flex-1 max-w-md">
           <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-greenAccent/60"></i>
@@ -328,6 +332,12 @@
     let currentStoryProduct = null;
     let currentUser = JSON.parse(localStorage.getItem('hilda_user') || 'null');
     let isRegisterMode = false;
+
+    function cerrarSesion() {
+     localStorage.removeItem('hilda_user');
+     currentUser = null;
+     location.reload();
+    }
 
     async function initApp() {
       if (currentUser) {

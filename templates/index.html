@@ -68,7 +68,7 @@
             </div>
           </div>
           <div class="flex items-center gap-2 md:hidden">
-            <button onclick="openAuthModal()" id="mobileAuthBtn" class="p-2 rounded-full bg-brand-pinkLight text-brand-pinkDark font-bold text-xs">
+            <button onclick="handleAuthBtnClick()" id="mobileAuthBtn" class="p-2 rounded-full bg-brand-pinkLight text-brand-pinkDark font-bold text-xs">
               <i data-lucide="user" class="w-4 h-4"></i>
             </button>
             <a href="https://instagram.com/hildacafecito" target="_blank" class="p-2 rounded-full bg-brand-pinkLight text-brand-pinkDark">
@@ -82,7 +82,7 @@
             <div>🕒 <strong>Lun a Vie:</strong> 08:00 a 19:30 hs | <strong>Sáb:</strong> 09:00 a 14:00 hs</div>
             <div class="text-[11px] text-brand-greenAccent">✨ <strong>Dom y Feriados:</strong> 16:00 a 19:30 hs</div>
           </div>
-          <button onclick="openAuthModal()" id="desktopAuthBtn" class="px-3.5 py-2 rounded-2xl bg-brand-greenDark text-white text-xs font-bold hover:bg-brand-greenAccent transition-all flex items-center gap-1.5">
+          <button onclick="handleAuthBtnClick()" id="desktopAuthBtn" class="px-3.5 py-2 rounded-2xl bg-brand-greenDark text-white text-xs font-bold hover:bg-brand-greenAccent transition-all flex items-center gap-1.5">
             <i data-lucide="user" class="w-4 h-4"></i>
             <span id="userAuthName">Ingresar / Registro</span>
           </button>
@@ -337,6 +337,14 @@
      localStorage.removeItem('hilda_user');
      currentUser = null;
      location.reload();
+    }
+
+    function handleAuthBtnClick() {
+      if (currentUser) {
+      openOrdersHistoryModal();
+      } else {
+      openAuthModal();
+      }
     }
 
     async function initApp() {

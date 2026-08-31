@@ -14,6 +14,7 @@ def get_db():
 def migrar_columnas_faltantes(conn):
     columnas_esperadas ={
         "usuarios": {"cupon_bienvenida": "TEXT DEFAULT 'HILDA-BIENVENIDA-10'"},
+        "pedidos": {"usuario_id": "INTEGER"},
     }
     for tabla, columnas in columnas_esperadas.items():
         existentes = {fila["name"] for fila in conn.execute(f"PRAGMA tabla_info({tabla})")}

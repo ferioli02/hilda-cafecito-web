@@ -73,6 +73,7 @@ class PedidoCreateSchema(BaseModel):
     medio_pago: str
     total: int
     notas: Optional[str] = ""
+    aplica_cupon: Optional[bool] = False
     items: List[ItemPedidoInput]
 
 # --- 5. OPINIONES ---

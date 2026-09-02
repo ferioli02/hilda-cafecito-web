@@ -260,8 +260,15 @@
           <option value="Mercado Pago">Mercado Pago / Transferencia</option>
         </select>
         <input type="text" id="custNotes" placeholder="Aclaraciones..." class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+        <label id="couponCheckboxWrapper" class="hidden flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-brand-pinkMuted text-xs font-bold text-brand-greenDark cursor-pointer">
+          <input type="checkbox" id="couponCheckbox" onchange="renderCartModalItems()" class="w-4 h-4 accent-brand-pinkDark">
+          <span>🎟️ Usar mi Cupón de Bienvenida (10% OFF)</span>
+        </label>
         <div class="flex items-center justify-between pt-1">
-          <span class="text-xs font-bold text-brand-greenDark">Total:</span>
+          <div>
+            <span class="text-xs font-bold text-brand-greenDark">Total:</span>
+            <p id="modalCartDiscountNote" class="hidden text-[10px] text-brand-pinkDark font-semibold">🎉 10% de descuento aplicado</p>
+          </div>
           <span class="text-lg font-black text-brand-greenDark" id="modalCartTotal">$0</span>
         </div>
         <button onclick="sendOrderWhatsApp()" class="w-full bg-[#25D366] text-white font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-md">
@@ -530,13 +537,24 @@
 
     function renderCartModalItems() {
       const container = document.getElementById('cartItemsList');
-      const total = cart.reduce((sum, item) => sum + (item.precio * item.qty), 0);
+      const subtotal = cart.reduce((sum, item) => sum + (item.precio * item.qty), 0);
+
+      const couponWrapper = document.getElementById('couponCheckboxWrapper');
+      const couponCheckbox = document.getElementById('couponCheckbox');
+      const puedeUsarCupon = currentUser && !currentUser.cupon_usado;
+      couponWrapper.classList.toggle('hidden', !puedeUsarCupon);
+      if (!puedeUsarCupon) couponCheckbox.checked = false;
+
+      const aplicaCupon = puedeUsarCupon && couponCheckbox.checked;
+      const total = aplicaCupon ? Math.round(subtotal * 0.9) : subtotal;
+
       document.getElementById('modalCartTotal').innerText = `$${total.toLocaleString('es-AR')}`;
+      document.getElementById('modalCartDiscountNote').classList.toggle('hidden', !aplicaCupon);
 
       if (cart.length === 0) {
         container.innerHTML = '<p class="text-xs text-gray-500 py-6 text-center">Tu comanda está vacía</p>';
         return;
-      }
+     }
 
       container.innerHTML = cart.map(item => `
         <div class="flex items-center justify-between p-2.5 bg-white rounded-2xl border border-brand-pinkMuted/60 shadow-xs">
@@ -620,56 +638,71 @@
       closeSurpriseModal();
     }
 
-    async function sendOrderWhatsApp() {
-      if (cart.length === 0) return;
-      const name = document.getElementById('custName').value.trim() || 'Cliente';
-      const time = document.getElementById('custTime').value;
-      const payment = document.getElementById('custPayment').value;
-      const notes = document.getElementById('custNotes').value.trim();
-      const total = cart.reduce((sum, item) => sum + (item.precio * item.qty), 0);
+async function sendOrderWhatsApp() {
+  if (cart.length === 0) return;
+  const name = document.getElementById('custName').value.trim() || 'Cliente';
+  const time = document.getElementById('custTime').value;
+  const payment = document.getElementById('custPayment').value;
+  const notes = document.getElementById('custNotes').value.trim();
+  const subtotal = cart.reduce((sum, item) => sum + (item.precio * item.qty), 0);
 
-      try {
-        const res = await fetch('/api/pedidos', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            usuario_id: currentUser ? currentUser.id : null,
-            cliente_nombre: name,
-            tiempo_retiro: time,
-            medio_pago: payment,
-            total: total,
-            notas: notes,
-            items: cart.map(item => ({
-              producto_id: item.id,
-              nombre_item: item.nombre,
-              cantidad: item.qty,
-              precio_unitario: item.precio
-            }))
-          })
-        });
-        const result = await res.json();
-        if (!res.ok) {
-          alert(`Aviso: ${result.detail || 'Hubo un error con el stock de algún producto'}`);
-          return;
-        }
-      } catch(e) { console.log(e); }
+  const puedeUsarCupon = currentUser && !currentUser.cupon_usado;
+  const aplicaCupon = puedeUsarCupon && document.getElementById('couponCheckbox').checked;
+  const total = aplicaCupon ? Math.round(subtotal * 0.9) : subtotal;
 
-      let msg = `☕ *NUEVO PEDIDO TAKE-AWAY - HILDA CAFECITO*\n`;
-      msg += `--------------------------------------\n`;
-      msg += `👤 *Cliente:* ${name}\n`;
-      msg += `⏱️ *Retiro estimado:* ${time}\n`;
-      msg += `💳 *Pago:* ${payment}\n\n`;
-      msg += `📋 *DETALLE DEL PEDIDO:*\n`;
-      cart.forEach(item => {
-        msg += `• ${item.qty}x ${item.nombre} ($${(item.precio * item.qty).toLocaleString('es-AR')})\n`;
-      });
-      msg += `\n💵 *TOTAL ESTIMADO:* $${total.toLocaleString('es-AR')}\n`;
-      if (notes) { msg += `📝 *Aclaraciones:* ${notes}\n`; }
-      msg += `--------------------------------------\n`;
-      msg += `_Solicitud enviada desde el Menú Digital Hilda._`;
-
-      window.open(`https://wa.me/${HILDA_PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
+  try {
+    const res = await fetch('/api/pedidos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        usuario_id: currentUser ? currentUser.id : null,
+        cliente_nombre: name,
+        tiempo_retiro: time,
+        medio_pago: payment,
+        total: total,
+        notas: notes,
+        aplica_cupon: aplicaCupon,
+        items: cart.map(item => ({
+          producto_id: item.id,
+          nombre_item: item.nombre,
+          cantidad: item.qty,
+          precio_unitario: item.precio
+        }))
+      })
+    });
+    const result = await res.json();
+    if (!res.ok) {
+      alert(`Aviso: ${result.detail || 'Hubo un error con el stock de algún producto'}`);
+      return;
     }
+    if (aplicaCupon) {
+      currentUser.cupon_usado = 1;
+      localStorage.setItem('hilda_user', JSON.stringify(currentUser));
+    }
+  } catch(e) { console.log(e); }
+
+  let msg = `☕ *NUEVO PEDIDO TAKE-AWAY - HILDA CAFECITO*\n`;
+  msg += `--------------------------------------\n`;
+  msg += `👤 *Cliente:* ${name}\n`;
+  msg += `⏱️ *Retiro estimado:* ${time}\n`;
+  msg += `💳 *Pago:* ${payment}\n\n`;
+  msg += `📋 *DETALLE DEL PEDIDO:*\n`;
+  cart.forEach(item => {
+    msg += `• ${item.qty}x ${item.nombre} ($${(item.precio * item.qty).toLocaleString('es-AR')})\n`;
+  });
+  if (aplicaCupon) {
+    msg += `\n💵 *Subtotal:* $${subtotal.toLocaleString('es-AR')}\n`;
+    msg += `🎟️ *Cupón de Bienvenida (-10%)*\n`;
+    msg += `💵 *TOTAL A PAGAR:* $${total.toLocaleString('es-AR')}\n`;
+  } else {
+    msg += `\n💵 *TOTAL ESTIMADO:* $${total.toLocaleString('es-AR')}\n`;
+  }
+  if (notes) { msg += `📝 *Aclaraciones:* ${notes}\n`; }
+  msg += `--------------------------------------\n`;
+  msg += `_Solicitud enviada desde el Menú Digital Hilda._`;
+
+  window.open(`https://wa.me/${HILDA_PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
+}
 
 function openReviewModal() {
   // Si no está logueado, abrimos directamente el modal de registro sin alertas invasivas

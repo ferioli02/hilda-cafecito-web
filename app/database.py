@@ -12,8 +12,11 @@ def get_db():
     return conn
 
 def migrar_columnas_faltantes(conn):
-    columnas_esperadas ={
-        "usuarios": {"cupon_bienvenida": "TEXT DEFAULT 'HILDA-BIENVENIDA-10'"},
+    columnas_esperadas = {
+        "usuarios": {
+            "cupon_bienvenida": "TEXT DEFAULT 'HILDA-BIENVENIDA-10'",
+            "cupon_usado": "INTEGER DEFAULT 0",
+        },
         "pedidos": {"usuario_id": "INTEGER"},
     }
     for tabla, columnas in columnas_esperadas.items():

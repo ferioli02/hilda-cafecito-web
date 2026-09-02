@@ -138,13 +138,14 @@ def registrar_usuario(u: UsuarioRegistro):
         "nombre": u.nombre,
         "email": u.email,
         "telefono": u.telefono,
-        "cupon_bienvenida": "HILDA-BIENVENIDA-10"
+        "cupon_bienvenida": "HILDA-BIENVENIDA-10",
+        "cupon_usado": 0
     }
 
 def login_usuario(email: str, password: str):
     conn = get_db()
     pwd_hash = hash_pass(password)
-    fila = conn.execute("SELECT id, nombre, email, telefono, cupon_bienvenida FROM usuarios WHERE email = ? AND password_hash = ?", (email, pwd_hash)).fetchone()
+    fila = conn.execute("SELECT id, nombre, email, telefono, cupon_bienvenida, cupon_usado FROM usuarios WHERE email = ? AND password_hash = ?", (email, pwd_hash)).fetchone()
     conn.close()
     return dict(fila) if fila else None
 
@@ -181,6 +182,18 @@ def registrar_comanda(pedido: PedidoCreateSchema):
             conn.close()
             return {"status": "error", "message": f"El producto '{prod['nombre']}' se encuentra agotado."}
 
+    if pedido.aplica_cupon:
+        if not pedido.usuario_id:
+            conn.close()
+            return {"status": "error", "message": "Necesitás iniciar sesión para usar tu cupón de bienvenida."}
+        usuario = conn.execute("SELECT cupon_usado FROM usuarios WHERE id = ?", (pedido.usuario_id,)).fetchone()
+        if not usuario:
+            conn.close()
+            return {"status": "error", "message": "No encontramos tu cuenta para aplicar el cupón."}
+        if usuario["cupon_usado"]:
+            conn.close()
+            return {"status": "error", "message": "Ya usaste tu cupón de bienvenida."}
+
     cursor.execute("""
         INSERT INTO pedidos (usuario_id, cliente_nombre, tiempo_retiro, medio_pago, total, notas)
         VALUES (?, ?, ?, ?, ?, ?);
@@ -192,6 +205,9 @@ def registrar_comanda(pedido: PedidoCreateSchema):
             INSERT INTO pedido_items (pedido_id, producto_id, nombre_item, cantidad, precio_unitario)
             VALUES (?, ?, ?, ?, ?);
         """, (pedido_id, item.producto_id, item.nombre_item, item.cantidad, item.precio_unitario))
+
+    if pedido.aplica_cupon:
+        cursor.execute("UPDATE usuarios SET cupon_usado = 1 WHERE id = ?", (pedido.usuario_id,))
 
     conn.commit()
     conn.close()

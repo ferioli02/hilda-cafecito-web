@@ -17,10 +17,15 @@ def migrar_columnas_faltantes(conn):
             "cupon_bienvenida": "TEXT DEFAULT 'HILDA-BIENVENIDA-10'",
             "cupon_usado": "INTEGER DEFAULT 0",
         },
-        "pedidos": {"usuario_id": "INTEGER"},
+        "pedidos": {
+            "usuario_id": "INTEGER",
+            "fecha_confirmado": "TIMESTAMP",
+            "fecha_entregado": "TIMESTAMP",
+            "cupon_aplicado": "INTEGER DEFAULT 0",
+        },
     }
     for tabla, columnas in columnas_esperadas.items():
-        existentes = {fila["name"] for fila in conn.execute(f"PRAGMA tabla_info({tabla})")}
+        existentes = {fila["name"] for fila in conn.execute(f"PRAGMA table_info({tabla})")}
         for columna, definicion in columnas.items():
             if columna not in existentes:
                 try:
@@ -29,6 +34,15 @@ def migrar_columnas_faltantes(conn):
                 except sqlite3.OperationalError as e:
                     if "duplicate column name" not in str(e):
                         raise
+
+def rotar_password_admin_si_es_default(conn):
+    hash_password_vieja = hashlib.sha256("hilda2026".encode("utf-8")).hexdigest()
+    fila = conn.execute("SELECT password_hash FROM empleados WHERE id = 1").fetchone()
+    if fila and fila["password_hash"] == hash_password_vieja:
+        nueva_password = os.environ.get("ADMIN_SEED_PASSWORD", "hilda-local-2026")
+        nuevo_hash = hashlib.sha256(nueva_password.encode("utf-8")).hexdigest()
+        conn.execute("UPDATE empleados SET password_hash = ? WHERE id = 1", (nuevo_hash,))
+        print("Seguridad: contraseña del superadmin rotada desde ADMIN_SEED_PASSWORD")
 
 def crear_tablas():
     conn = get_db()
@@ -139,13 +153,15 @@ def crear_tablas():
     """)
 
     # Creamos el Superadmin inicial por defecto
-    pwd_superadmin = hashlib.sha256("hilda2026".encode("utf-8")).hexdigest()
+    pwd_superadmin_default = os.environ.get("ADMIN_SEED_PASSWORD", "hilda-local-2026")
+    pwd_superadmin = hashlib.sha256(pwd_superadmin_default.encode("utf-8")).hexdigest()
     cursor.execute("""
         INSERT OR IGNORE INTO empleados (id, nombre, usuario, password_hash, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas)
         VALUES (1, 'Dueño / Super Admin', 'admin', ?, 'superadmin', 1, 1, 1, 1);
     """, (pwd_superadmin,))
 
     migrar_columnas_faltantes(conn)
+    rotar_password_admin_si_es_default(conn)
 
     conn.commit()
     conn.close()

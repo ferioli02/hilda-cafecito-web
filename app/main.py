@@ -19,9 +19,18 @@ app = FastAPI(
     version="3.0.0"
 )
 
+# Orígenes permitidos para llamar a la API. Por defecto solo el propio sitio
+# en desarrollo local; en producción se setea ALLOWED_ORIGINS con el dominio
+# real (mismo patrón que ADMIN_SEED_PASSWORD: variable de entorno, sin tocar código).
+ALLOWED_ORIGINS = [
+    origen.strip() for origen in os.environ.get(
+        "ALLOWED_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000"
+    ).split(",") if origen.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

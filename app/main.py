@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Depends, Header
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 import os
@@ -34,6 +34,17 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 def startup():
     crear_tablas()
     sembrar_si_vacio()
+
+# --- AUTENTICACIÓN POR TOKEN DE SESIÓN ---
+def obtener_empleado_actual(authorization: str = Header(None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="No autenticado")
+    token = authorization.split(" ", 1)[1]
+    empleado = crud.obtener_empleado_por_token(token)
+    if not empleado:
+        raise HTTPException(status_code=401, detail="Sesión inválida o expirada")
+    return empleado
+
 # --- VISTAS HTML ---
 
 # 1. Menú público del cliente
@@ -56,20 +67,27 @@ def login_empleado(creds: EmpleadoLoginSchema):
     empleado = crud.autenticar_empleado(creds.usuario, creds.password)
     if not empleado:
         raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
-    return {"status": "ok", "empleado": empleado}
+    token = crud.crear_sesion(empleado["id"], empleado["rol"])
+    return {"status": "ok", "empleado": empleado, "token": token}
 
-@app.get("/api/empleados")
+@app.post("/api/auth/logout")
+def logout_empleado(authorization: str = Header(None)):
+    if authorization and authorization.startswith("Bearer "):
+        crud.eliminar_sesion(authorization.split(" ", 1)[1])
+    return {"status": "ok"}
+
+@app.get("/api/empleados", dependencies=[Depends(obtener_empleado_actual)])
 def listar_equipo():
     return crud.listar_empleados()
 
-@app.post("/api/empleados", status_code=status.HTTP_201_CREATED)
+@app.post("/api/empleados", status_code=status.HTTP_201_CREATED, dependencies=[Depends(obtener_empleado_actual)])
 def agregar_empleado(emp: EmpleadoCreateSchema):
     nuevo = crud.crear_empleado(emp)
     if not nuevo:
         raise HTTPException(status_code=400, detail="El nombre de usuario ya está en uso")
     return nuevo
 
-@app.delete("/api/empleados/{empleado_id}")
+@app.delete("/api/empleados/{empleado_id}", dependencies=[Depends(obtener_empleado_actual)])
 def borrar_empleado(empleado_id: int):
     ok = crud.eliminar_empleado(empleado_id)
     if not ok:
@@ -81,22 +99,22 @@ def borrar_empleado(empleado_id: int):
 def listar_productos(solo_disponibles: bool = False):
     return crud.listar_productos(solo_disponibles=solo_disponibles)
 
-@app.post("/api/productos", status_code=status.HTTP_201_CREATED)
+@app.post("/api/productos", status_code=status.HTTP_201_CREATED, dependencies=[Depends(obtener_empleado_actual)])
 def crear_producto(p: ProductoCreate):
     return crud.crear_producto(p)
 
-@app.put("/api/productos/{producto_id}")
+@app.put("/api/productos/{producto_id}", dependencies=[Depends(obtener_empleado_actual)])
 def modificar_producto(producto_id: str, p: ProductoUpdate):
     prod = crud.actualizar_producto(producto_id, p)
     if not prod:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     return prod
 
-@app.delete("/api/productos/{producto_id}")
+@app.delete("/api/productos/{producto_id}", dependencies=[Depends(obtener_empleado_actual)])
 def borrar_producto(producto_id: str):
     return crud.eliminar_producto(producto_id)
 
-@app.patch("/api/productos/{producto_id}/stock")
+@app.patch("/api/productos/{producto_id}/stock", dependencies=[Depends(obtener_empleado_actual)])
 def cambiar_stock(producto_id: str, payload: CambiarStockSchema):
     return crud.actualizar_stock_producto(producto_id, payload.disponible)
 
@@ -108,7 +126,7 @@ def crear_pedido(pedido: PedidoCreateSchema):
         raise HTTPException(status_code=400, detail=res.get("message"))
     return res
 
-@app.get("/api/admin/metrics")
+@app.get("/api/admin/metrics", dependencies=[Depends(obtener_empleado_actual)])
 def obtener_metricas():
     return crud.obtener_metricas_dashboard()
 
@@ -127,11 +145,11 @@ def login(u: UsuarioLogin):
         raise HTTPException(status_code=401, detail="Credenciales incorrectas")
     return user
 
-@app.get("/api/usuarios")
+@app.get("/api/usuarios", dependencies=[Depends(obtener_empleado_actual)])
 def obtener_usuarios():
     return crud.listar_usuarios()
 
-@app.get("/api/usuarios/{usuario_id}/pedidos")
+@app.get("/api/usuarios/{usuario_id}/pedidos", dependencies=[Depends(obtener_empleado_actual)])
 def historial_pedidos(usuario_id: int):
     return crud.obtener_pedidos_usuario(usuario_id)
 
@@ -144,11 +162,11 @@ def obtener_opiniones(solo_aprobadas: bool = True):
 def enviar_opinion(op: OpinionCreateSchema):
     return crud.crear_opinion(op)
 
-@app.post("/api/opiniones/{opinion_id}/responder")
+@app.post("/api/opiniones/{opinion_id}/responder", dependencies=[Depends(obtener_empleado_actual)])
 def responder_opinion(opinion_id: int, resp: OpinionRespuestaSchema):
     return crud.responder_opinion_oficial(opinion_id, resp)
 
-@app.patch("/api/opiniones/{opinion_id}")
+@app.patch("/api/opiniones/{opinion_id}", dependencies=[Depends(obtener_empleado_actual)])
 def moderar_opinion(opinion_id: int, data: OpinionToggleSchema):
     return crud.toggle_opinion(opinion_id, data.aprobada, data.destacada)
 
@@ -157,10 +175,10 @@ def moderar_opinion(opinion_id: int, data: OpinionToggleSchema):
 def obtener_promos(solo_activas: bool = True):
     return crud.listar_promociones(solo_activas=solo_activas)
 
-@app.post("/api/promociones", status_code=status.HTTP_201_CREATED)
+@app.post("/api/promociones", status_code=status.HTTP_201_CREATED, dependencies=[Depends(obtener_empleado_actual)])
 def crear_promo(p: PromoCreateSchema):
     return crud.crear_promocion(p)
 
-@app.patch("/api/promociones/{promo_id}/toggle")
+@app.patch("/api/promociones/{promo_id}/toggle", dependencies=[Depends(obtener_empleado_actual)])
 def cambiar_estado_promo(promo_id: int, activa: int):
     return crud.toggle_promocion(promo_id, activa)

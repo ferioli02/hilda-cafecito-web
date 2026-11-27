@@ -152,6 +152,17 @@ def crear_tablas():
     );
     """)
 
+    # 8. SESIONES (tokens de login del panel admin)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS sesiones (
+        token TEXT PRIMARY KEY,
+        empleado_id INTEGER NOT NULL,
+        rol TEXT NOT NULL,
+        creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (empleado_id) REFERENCES empleados(id) ON DELETE CASCADE
+    );
+    """)
+
     # Creamos el Superadmin inicial por defecto
     pwd_superadmin_default = os.environ.get("ADMIN_SEED_PASSWORD", "hilda-local-2026")
     pwd_superadmin = hashlib.sha256(pwd_superadmin_default.encode("utf-8")).hexdigest()

@@ -1,5 +1,6 @@
 import os
 import hashlib
+import secrets
 from app.database import get_db
 from app.schemas import (
     EmpleadoCreateSchema, EmpleadoPermisosUpdate, ProductoCreate, ProductoUpdate,
@@ -19,6 +20,35 @@ def autenticar_empleado(usuario: str, password: str):
     """, (usuario, pwd_hash)).fetchone()
     conn.close()
     return dict(fila) if fila else None
+
+def crear_sesion(empleado_id: int, rol: str) -> str:
+    conn = get_db()
+    token = secrets.token_hex(32)
+    conn.execute(
+        "INSERT INTO sesiones (token, empleado_id, rol) VALUES (?, ?, ?)",
+        (token, empleado_id, rol)
+    )
+    conn.commit()
+    conn.close()
+    return token
+
+def obtener_empleado_por_token(token: str):
+    conn = get_db()
+    fila = conn.execute("""
+        SELECT e.id, e.nombre, e.usuario, e.rol, e.permiso_stock, e.permiso_precios, e.permiso_metricas, e.permiso_resenas
+        FROM sesiones s
+        JOIN empleados e ON e.id = s.empleado_id
+        WHERE s.token = ?
+    """, (token,)).fetchone()
+    conn.close()
+    return dict(fila) if fila else None
+
+def eliminar_sesion(token: str):
+    conn = get_db()
+    conn.execute("DELETE FROM sesiones WHERE token = ?", (token,))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
 
 def crear_empleado(emp: EmpleadoCreateSchema):
     conn = get_db()

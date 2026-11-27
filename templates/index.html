@@ -333,6 +333,18 @@
     const HILDA_PHONE = '5492216280412';
     const GOOGLE_REVIEWS_URL = 'https://www.google.com/maps/search/?api=1&query=Hilda+Cafecito+La+Plata+59+412';
 
+    // Escapa texto que viene de otros clientes (nombre, comentarios) antes de
+    // insertarlo con innerHTML, para evitar XSS persistente.
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     let MENU = [];
     let cart = [];
     let currentFilter = 'todos';
@@ -411,13 +423,13 @@
             <div class="bg-white p-4 rounded-3xl border border-brand-pinkMuted shadow-xs flex flex-col justify-between">
               <div>
                 <div class="flex items-center justify-between mb-2">
-                  <span class="font-bold text-xs text-brand-greenDark">${r.cliente_nombre}</span>
+                  <span class="font-bold text-xs text-brand-greenDark">${escapeHtml(r.cliente_nombre)}</span>
                   <span class="text-amber-500 text-xs">${'★'.repeat(r.calificacion)}</span>
                 </div>
-                <p class="text-xs text-brand-dark/90 leading-relaxed italic">"${r.comentario}"</p>
+                <p class="text-xs text-brand-dark/90 leading-relaxed italic">"${escapeHtml(r.comentario)}"</p>
                 ${r.respuesta_oficial ? `
                   <div class="mt-2.5 p-2 bg-emerald-50 rounded-xl border border-emerald-200 text-[11px] text-emerald-900">
-                    <strong>Hilda Cafecito ✔️:</strong> ${r.respuesta_oficial}
+                    <strong>Hilda Cafecito ✔️:</strong> ${escapeHtml(r.respuesta_oficial)}
                   </div>
                 ` : ''}
               </div>

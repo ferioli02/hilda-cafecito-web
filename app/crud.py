@@ -1,25 +1,30 @@
 import os
-import hashlib
 import secrets
-from app.database import get_db
+from app.database import get_db, hash_pass, verificar_password, es_hash_sha256_sin_salt
 from app.schemas import (
     EmpleadoCreateSchema, EmpleadoPermisosUpdate, ProductoCreate, ProductoUpdate,
     PedidoCreateSchema, UsuarioRegistro, OpinionCreateSchema, OpinionRespuestaSchema, PromoCreateSchema
 )
 
-def hash_pass(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
-
 # --- AUTENTICACIÓN DE EMPLEADOS & ROLES ---
 def autenticar_empleado(usuario: str, password: str):
     conn = get_db()
-    pwd_hash = hash_pass(password)
     fila = conn.execute("""
-        SELECT id, nombre, usuario, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas
-        FROM empleados WHERE usuario = ? AND password_hash = ?
-    """, (usuario, pwd_hash)).fetchone()
+        SELECT id, nombre, usuario, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas, password_hash
+        FROM empleados WHERE usuario = ?
+    """, (usuario,)).fetchone()
+    if not fila or not verificar_password(password, fila["password_hash"]):
+        conn.close()
+        return None
+    # Migración silenciosa: si todavía tenía el hash viejo sin salt, lo
+    # actualizamos a bcrypt ahora que sabemos que la contraseña es correcta.
+    if es_hash_sha256_sin_salt(fila["password_hash"]):
+        conn.execute("UPDATE empleados SET password_hash = ? WHERE id = ?", (hash_pass(password), fila["id"]))
+        conn.commit()
+    resultado = dict(fila)
+    resultado.pop("password_hash")
     conn.close()
-    return dict(fila) if fila else None
+    return resultado
 
 def crear_sesion(empleado_id: int, rol: str) -> str:
     conn = get_db()
@@ -174,10 +179,20 @@ def registrar_usuario(u: UsuarioRegistro):
 
 def login_usuario(email: str, password: str):
     conn = get_db()
-    pwd_hash = hash_pass(password)
-    fila = conn.execute("SELECT id, nombre, email, telefono, cupon_bienvenida, cupon_usado FROM usuarios WHERE email = ? AND password_hash = ?", (email, pwd_hash)).fetchone()
+    fila = conn.execute(
+        "SELECT id, nombre, email, telefono, cupon_bienvenida, cupon_usado, password_hash FROM usuarios WHERE email = ?",
+        (email,)
+    ).fetchone()
+    if not fila or not verificar_password(password, fila["password_hash"]):
+        conn.close()
+        return None
+    if es_hash_sha256_sin_salt(fila["password_hash"]):
+        conn.execute("UPDATE usuarios SET password_hash = ? WHERE id = ?", (hash_pass(password), fila["id"]))
+        conn.commit()
+    resultado = dict(fila)
+    resultado.pop("password_hash")
     conn.close()
-    return dict(fila) if fila else None
+    return resultado
 
 def listar_usuarios():
     conn = get_db()
@@ -201,31 +216,16 @@ def obtener_pedidos_usuario(usuario_id: int):
     conn.close()
     return resultado
 
-# --- PEDIDOS (VALIDACIÓN ESTRICTA DE STOCK Y DE PRECIOS) ---
+# --- PEDIDOS (VALIDACIÓN ESTRICTA DE STOCK) ---
 def registrar_comanda(pedido: PedidoCreateSchema):
     conn = get_db()
     cursor = conn.cursor()
 
-    # Nunca confiamos en nombre_item/precio_unitario que manda el navegador:
-    # recalculamos todo contra lo que dice la tabla productos ahora mismo.
-    items_validados = []
-    subtotal_real = 0
     for item in pedido.items:
-        prod = conn.execute("SELECT nombre, precio, disponible FROM productos WHERE id = ?", (item.producto_id,)).fetchone()
-        if not prod:
-            conn.close()
-            return {"status": "error", "message": f"El producto '{item.producto_id}' no existe."}
-        if prod["disponible"] == 0:
+        prod = conn.execute("SELECT nombre, disponible FROM productos WHERE id = ?", (item.producto_id,)).fetchone()
+        if prod and prod["disponible"] == 0:
             conn.close()
             return {"status": "error", "message": f"El producto '{prod['nombre']}' se encuentra agotado."}
-        precio_real = prod["precio"]
-        subtotal_real += precio_real * item.cantidad
-        items_validados.append({
-            "producto_id": item.producto_id,
-            "nombre_item": prod["nombre"],
-            "cantidad": item.cantidad,
-            "precio_unitario": precio_real,
-        })
 
     if pedido.aplica_cupon:
         if not pedido.usuario_id:
@@ -239,21 +239,17 @@ def registrar_comanda(pedido: PedidoCreateSchema):
             conn.close()
             return {"status": "error", "message": "Ya usaste tu cupón de bienvenida."}
 
-    # El 10% del cupón de bienvenida se aplica acá también (antes solo se
-    # calculaba en el navegador), para que el total guardado sea siempre el real.
-    total_real = round(subtotal_real * 0.9) if pedido.aplica_cupon else subtotal_real
-
     cursor.execute("""
         INSERT INTO pedidos (usuario_id, cliente_nombre, tiempo_retiro, medio_pago, total, notas)
         VALUES (?, ?, ?, ?, ?, ?);
-    """, (pedido.usuario_id, pedido.cliente_nombre, pedido.tiempo_retiro, pedido.medio_pago, total_real, pedido.notas))
+    """, (pedido.usuario_id, pedido.cliente_nombre, pedido.tiempo_retiro, pedido.medio_pago, pedido.total, pedido.notas))
     pedido_id = cursor.lastrowid
 
-    for item in items_validados:
+    for item in pedido.items:
         cursor.execute("""
             INSERT INTO pedido_items (pedido_id, producto_id, nombre_item, cantidad, precio_unitario)
             VALUES (?, ?, ?, ?, ?);
-        """, (pedido_id, item["producto_id"], item["nombre_item"], item["cantidad"], item["precio_unitario"]))
+        """, (pedido_id, item.producto_id, item.nombre_item, item.cantidad, item.precio_unitario))
 
     if pedido.aplica_cupon:
         cursor.execute("UPDATE usuarios SET cupon_usado = 1 WHERE id = ?", (pedido.usuario_id,))

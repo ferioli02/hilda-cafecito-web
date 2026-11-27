@@ -1,6 +1,7 @@
 import sqlite3
 import os
 import hashlib
+import bcrypt
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_NAME = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "hilda_cafecito.db"))
@@ -10,6 +11,20 @@ def get_db():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+def hash_pass(password: str) -> str:
+    """Hash con salt automático (bcrypt genera y guarda la salt dentro del propio hash)."""
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+def es_hash_sha256_sin_salt(hash_guardado: str) -> bool:
+    """Los hashes viejos (antes de agregar salt) son SHA-256 sin salt: siempre
+    64 caracteres hexadecimales. Los de bcrypt empiezan con '$2b$' y miden 60."""
+    return len(hash_guardado) == 64 and all(c in "0123456789abcdef" for c in hash_guardado.lower())
+
+def verificar_password(password: str, hash_guardado: str) -> bool:
+    if es_hash_sha256_sin_salt(hash_guardado):
+        return hashlib.sha256(password.encode("utf-8")).hexdigest() == hash_guardado
+    return bcrypt.checkpw(password.encode("utf-8"), hash_guardado.encode("utf-8"))
 
 def migrar_columnas_faltantes(conn):
     columnas_esperadas = {
@@ -40,7 +55,7 @@ def rotar_password_admin_si_es_default(conn):
     fila = conn.execute("SELECT password_hash FROM empleados WHERE id = 1").fetchone()
     if fila and fila["password_hash"] == hash_password_vieja:
         nueva_password = os.environ.get("ADMIN_SEED_PASSWORD", "hilda-local-2026")
-        nuevo_hash = hashlib.sha256(nueva_password.encode("utf-8")).hexdigest()
+        nuevo_hash = hash_pass(nueva_password)
         conn.execute("UPDATE empleados SET password_hash = ? WHERE id = 1", (nuevo_hash,))
         print("Seguridad: contraseña del superadmin rotada desde ADMIN_SEED_PASSWORD")
 
@@ -165,7 +180,7 @@ def crear_tablas():
 
     # Creamos el Superadmin inicial por defecto
     pwd_superadmin_default = os.environ.get("ADMIN_SEED_PASSWORD", "hilda-local-2026")
-    pwd_superadmin = hashlib.sha256(pwd_superadmin_default.encode("utf-8")).hexdigest()
+    pwd_superadmin = hash_pass(pwd_superadmin_default)
     cursor.execute("""
         INSERT OR IGNORE INTO empleados (id, nombre, usuario, password_hash, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas)
         VALUES (1, 'Dueño / Super Admin', 'admin', ?, 'superadmin', 1, 1, 1, 1);

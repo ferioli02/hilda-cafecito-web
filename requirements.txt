@@ -1,5 +1,10 @@
-fastapi>=0.100.0
-uvicorn[standard]>=0.22.0
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+# pydantic sin version exacta: pydantic-core (su motor en Rust) no siempre
+# tiene un wheel ya compilado para versiones de Python muy nuevas, y fijar
+# una version exacta puede forzar a pip a compilarlo desde cero (necesita
+# Rust + el linker de Visual C++, que no todas las maquinas tienen). Con
+# ">=" pip respeta la version que ya esta instalada y andando.
 pydantic>=2.0.0
-bcrypt>=4.0.0
-email-validator>=2.0.0
+bcrypt==5.0.0
+email-validator==2.4.0

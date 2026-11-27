@@ -629,6 +629,17 @@
     function handleImageUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        alert('El archivo tiene que ser una imagen (JPG, PNG, WEBP, etc).');
+        event.target.value = '';
+        return;
+      }
+      const MAX_BYTES = 2 * 1024 * 1024; // 2MB
+      if (file.size > MAX_BYTES) {
+        alert('La imagen pesa demasiado (máximo 2MB). Elegí una más liviana o comprimila antes de subirla.');
+        event.target.value = '';
+        return;
+      }
       const reader = new FileReader();
       reader.onload = function(e) {
         const base64Data = e.target.result;
@@ -862,10 +873,17 @@ async function enviarRespuestaOficial(id) {
               <p class="text-xs text-gray-500 font-mono">@${e.usuario}</p>
 
               <div class="mt-3 text-[11px] text-gray-600 space-y-1 bg-brand-pinkLight/40 p-2 rounded-xl">
-                <div>${e.permiso_stock ? '✅' : '❌'} Control de Stock</div>
-                <div>${e.permiso_resenas ? '✅' : '❌'} Responder Reseñas</div>
-                <div>${e.permiso_precios ? '✅' : '❌'} Editar Precios/Catálogo</div>
-                <div>${e.permiso_metricas ? '✅' : '❌'} Ver Métricas de Dinero</div>
+                ${e.id === 1 ? `
+                  <div>${e.permiso_stock ? '✅' : '❌'} Control de Stock</div>
+                  <div>${e.permiso_resenas ? '✅' : '❌'} Responder Reseñas</div>
+                  <div>${e.permiso_precios ? '✅' : '❌'} Editar Precios/Catálogo</div>
+                  <div>${e.permiso_metricas ? '✅' : '❌'} Ver Métricas de Dinero</div>
+                ` : `
+                  <div class="cursor-pointer hover:opacity-60" title="Click para cambiar" onclick="togglePermiso(${e.id}, 'permiso_stock', ${e.permiso_stock})">${e.permiso_stock ? '✅' : '❌'} Control de Stock</div>
+                  <div class="cursor-pointer hover:opacity-60" title="Click para cambiar" onclick="togglePermiso(${e.id}, 'permiso_resenas', ${e.permiso_resenas})">${e.permiso_resenas ? '✅' : '❌'} Responder Reseñas</div>
+                  <div class="cursor-pointer hover:opacity-60" title="Click para cambiar" onclick="togglePermiso(${e.id}, 'permiso_precios', ${e.permiso_precios})">${e.permiso_precios ? '✅' : '❌'} Editar Precios/Catálogo</div>
+                  <div class="cursor-pointer hover:opacity-60" title="Click para cambiar" onclick="togglePermiso(${e.id}, 'permiso_metricas', ${e.permiso_metricas})">${e.permiso_metricas ? '✅' : '❌'} Ver Métricas de Dinero</div>
+                `}
               </div>
             </div>
           </div>
@@ -909,6 +927,16 @@ async function enviarRespuestaOficial(id) {
         await adminFetch(`/api/empleados/${id}`, { method: 'DELETE' });
         loadAdminEmpleados();
       }
+    }
+
+    async function togglePermiso(empleadoId, campo, valorActual) {
+      const nuevoValor = valorActual ? 0 : 1;
+      await adminFetch(`/api/empleados/${empleadoId}/permisos`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [campo]: nuevoValor })
+      });
+      loadAdminEmpleados();
     }
 
     // 6. Usuarios

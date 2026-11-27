@@ -30,7 +30,9 @@ class ProductoBase(BaseModel):
     precio: int
     badge: Optional[str] = "Especialidad"
     descripcion: Optional[str] = ""
-    imagen_url: Optional[str] = ""
+    # max_length generoso: una foto de hasta ~2MB en base64 (lo que ya limita
+    # el propio formulario del panel admin) entra bien holgada acá.
+    imagen_url: Optional[str] = Field(default="", max_length=3_500_000)
     disponible: Optional[int] = 1
 
 class ProductoCreate(ProductoBase):
@@ -42,7 +44,7 @@ class ProductoUpdate(BaseModel):
     precio: Optional[int] = None
     badge: Optional[str] = None
     descripcion: Optional[str] = None
-    imagen_url: Optional[str] = None
+    imagen_url: Optional[str] = Field(default=None, max_length=3_500_000)
     disponible: Optional[int] = None
 
 class CambiarStockSchema(BaseModel):
@@ -63,7 +65,7 @@ class UsuarioLogin(BaseModel):
 class ItemPedidoInput(BaseModel):
     producto_id: str
     nombre_item: str
-    cantidad: int = Field(..., gt=0)
+    cantidad: int = Field(..., gt=0, le=50)  # tope por ítem: evita pedidos absurdos o cargas accidentales
     precio_unitario: int
 
 class PedidoCreateSchema(BaseModel):

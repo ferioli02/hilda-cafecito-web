@@ -6,6 +6,15 @@ from app.schemas import (
     PedidoCreateSchema, UsuarioRegistro, OpinionCreateSchema, OpinionRespuestaSchema, PromoCreateSchema
 )
 
+# Columnas reales de cada tabla que se pueden actualizar dinámicamente. Hoy las
+# claves de actualizar_producto/actualizar_permisos_empleado siempre vienen de
+# un modelo Pydantic (no son texto libre del cliente), así que no hay forma de
+# inyectar SQL por acá en la práctica. Igual nunca armamos la consulta SQL solo
+# confiando en eso: si el día de mañana se agrega un campo al schema que no es
+# una columna real de la tabla, esto corta en vez de ejecutar algo inesperado.
+COLUMNAS_PRODUCTOS_EDITABLES = {"nombre", "categoria", "precio", "badge", "descripcion", "imagen_url", "disponible"}
+COLUMNAS_PERMISOS_EMPLEADO = {"permiso_stock", "permiso_precios", "permiso_metricas", "permiso_resenas"}
+
 # --- AUTENTICACIÓN DE EMPLEADOS & ROLES ---
 def autenticar_empleado(usuario: str, password: str):
     conn = get_db()
@@ -81,6 +90,30 @@ def listar_empleados():
     conn.close()
     return [dict(f) for f in filas]
 
+def actualizar_permisos_empleado(empleado_id: int, permisos: EmpleadoPermisosUpdate):
+    conn = get_db()
+    campos, valores = [], []
+    for k, v in permisos.dict(exclude_unset=True).items():
+        if v is None:
+            continue
+        if k not in COLUMNAS_PERMISOS_EMPLEADO:
+            conn.close()
+            raise ValueError(f"Campo no permitido: {k}")
+        campos.append(f"{k} = ?")
+        valores.append(v)
+    if not campos:
+        conn.close()
+        return None
+    valores.append(empleado_id)
+    conn.execute(f"UPDATE empleados SET {', '.join(campos)} WHERE id = ?", tuple(valores))
+    conn.commit()
+    fila = conn.execute("""
+        SELECT id, nombre, usuario, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas
+        FROM empleados WHERE id = ?
+    """, (empleado_id,)).fetchone()
+    conn.close()
+    return dict(fila) if fila else None
+
 def eliminar_empleado(empleado_id: int):
     conn = get_db()
     if empleado_id == 1:
@@ -129,6 +162,9 @@ def actualizar_producto(producto_id: str, p: ProductoUpdate):
     conn = get_db()
     campos, valores = [], []
     for k, v in p.dict(exclude_unset=True).items():
+        if k not in COLUMNAS_PRODUCTOS_EDITABLES:
+            conn.close()
+            raise ValueError(f"Campo no permitido: {k}")
         campos.append(f"{k} = ?")
         valores.append(v)
     if campos:

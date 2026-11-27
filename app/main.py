@@ -2,17 +2,25 @@ from fastapi import FastAPI, HTTPException, status, Depends, Header, Request
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 import os
+import asyncio
+import logging
 
-from app.database import crear_tablas
+from app.database import crear_tablas, get_db, respaldar_base
 from app.seed import sembrar_si_vacio
 from app.schemas import (
-    EmpleadoLoginSchema, EmpleadoCreateSchema,
+    EmpleadoLoginSchema, EmpleadoCreateSchema, EmpleadoPermisosUpdate,
     ProductoCreate, ProductoUpdate, CambiarStockSchema,
     PedidoCreateSchema, UsuarioRegistro, UsuarioLogin,
     OpinionCreateSchema, OpinionRespuestaSchema, OpinionToggleSchema, PromoCreateSchema
 )
 from app import crud
 from app.rate_limit import limitar
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+
+# Cada cuántas horas se hace un backup automático de la base mientras el
+# servidor sigue corriendo (además del backup que ya se hace al arrancar).
+BACKUP_INTERVALO_HORAS = float(os.environ.get("BACKUP_INTERVALO_HORAS", "24"))
 
 app = FastAPI(
     title="Hilda Cafecito API & Menú Digital",
@@ -40,10 +48,27 @@ app.add_middleware(
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 
+async def _ciclo_backups():
+    while True:
+        respaldar_base()
+        await asyncio.sleep(BACKUP_INTERVALO_HORAS * 3600)
+
 @app.on_event("startup")
 def startup():
     crear_tablas()
     sembrar_si_vacio()
+    asyncio.create_task(_ciclo_backups())  # hace un backup ya mismo y después cada BACKUP_INTERVALO_HORAS
+
+# --- SALUD DEL SERVICIO (para el hosting / monitoreo) ---
+@app.get("/health")
+def health_check():
+    try:
+        conn = get_db()
+        conn.execute("SELECT 1")
+        conn.close()
+        return {"status": "ok"}
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Base de datos no disponible: {e}")
 
 # --- AUTENTICACIÓN POR TOKEN DE SESIÓN ---
 def obtener_empleado_actual(authorization: str = Header(None)):
@@ -97,6 +122,13 @@ def agregar_empleado(emp: EmpleadoCreateSchema):
     if not nuevo:
         raise HTTPException(status_code=400, detail="El nombre de usuario ya está en uso")
     return nuevo
+
+@app.patch("/api/empleados/{empleado_id}/permisos", dependencies=[Depends(obtener_empleado_actual)])
+def modificar_permisos_empleado(empleado_id: int, permisos: EmpleadoPermisosUpdate):
+    emp = crud.actualizar_permisos_empleado(empleado_id, permisos)
+    if not emp:
+        raise HTTPException(status_code=404, detail="Empleado no encontrado o sin cambios para aplicar")
+    return emp
 
 @app.delete("/api/empleados/{empleado_id}", dependencies=[Depends(obtener_empleado_actual)])
 def borrar_empleado(empleado_id: int):

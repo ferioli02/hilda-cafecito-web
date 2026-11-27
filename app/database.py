@@ -2,6 +2,11 @@ import sqlite3
 import os
 import hashlib
 import bcrypt
+import shutil
+import logging
+from datetime import datetime
+
+logger = logging.getLogger("hilda")
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_NAME = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "hilda_cafecito.db"))
@@ -45,7 +50,7 @@ def migrar_columnas_faltantes(conn):
             if columna not in existentes:
                 try:
                     conn.execute(f"ALTER TABLE {tabla} ADD COLUMN {columna} {definicion}")
-                    print(f"Migración: agregada columna '{columna}' a '{tabla}'")
+                    logger.info(f"Migración: agregada columna '{columna}' a '{tabla}'")
                 except sqlite3.OperationalError as e:
                     if "duplicate column name" not in str(e):
                         raise
@@ -57,7 +62,7 @@ def rotar_password_admin_si_es_default(conn):
         nueva_password = os.environ.get("ADMIN_SEED_PASSWORD", "hilda-local-2026")
         nuevo_hash = hash_pass(nueva_password)
         conn.execute("UPDATE empleados SET password_hash = ? WHERE id = 1", (nuevo_hash,))
-        print("Seguridad: contraseña del superadmin rotada desde ADMIN_SEED_PASSWORD")
+        logger.info("Seguridad: contraseña del superadmin rotada desde ADMIN_SEED_PASSWORD")
 
 def crear_tablas():
     conn = get_db()
@@ -191,7 +196,35 @@ def crear_tablas():
 
     conn.commit()
     conn.close()
-    print("Base de datos y tablas SQL actualizadas exitosamente.")
+    logger.info("Base de datos y tablas SQL actualizadas exitosamente.")
+
+def respaldar_base():
+    """Copia la base SQLite a hilda-app/backups/ con fecha y hora en el nombre.
+    Se llama al arrancar el servidor y después periódicamente (ver main.py).
+    Guarda solo los últimos MAX_BACKUPS para no llenar el disco con el tiempo."""
+    if not os.path.exists(DB_NAME):
+        return
+    carpeta_backups = os.path.join(BASE_DIR, "backups")
+    os.makedirs(carpeta_backups, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    destino = os.path.join(carpeta_backups, f"hilda_cafecito_{timestamp}.db")
+    try:
+        shutil.copy2(DB_NAME, destino)
+        logger.info(f"Backup de la base creado: {destino}")
+    except OSError as e:
+        logger.warning(f"No se pudo crear el backup de la base: {e}")
+        return
+
+    MAX_BACKUPS = 14
+    backups = sorted(
+        f for f in os.listdir(carpeta_backups)
+        if f.startswith("hilda_cafecito_") and f.endswith(".db")
+    )
+    for viejo in backups[:-MAX_BACKUPS]:
+        try:
+            os.remove(os.path.join(carpeta_backups, viejo))
+        except OSError:
+            pass
 
 if __name__ == "__main__":
     crear_tablas()

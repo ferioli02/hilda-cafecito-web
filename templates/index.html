@@ -402,14 +402,14 @@
             </div>
           `).join('');
         }
-      } catch(e) { console.log(e); }
+      } catch(e) { console.error('Error al cargar promociones:', e); }
     }
 
     async function loadProducts() {
       try {
         const res = await fetch('/api/productos');
         MENU = await res.json();
-      } catch(e) { console.log(e); }
+      } catch(e) { console.error('Error al cargar el menú:', e); }
       renderMenu();
     }
 
@@ -439,7 +439,7 @@
         } else {
           container.innerHTML = '<p class="text-xs text-gray-500 col-span-3">Sé el primero en dejar una opinión.</p>';
         }
-      } catch(e) { console.log(e); }
+      } catch(e) { console.error('Error al cargar reseñas:', e); }
     }
 
     function renderMenu() {
@@ -691,7 +691,11 @@ async function sendOrderWhatsApp() {
       currentUser.cupon_usado = 1;
       localStorage.setItem('hilda_user', JSON.stringify(currentUser));
     }
-  } catch(e) { console.log(e); }
+  } catch(e) {
+    console.error('Error al enviar el pedido:', e);
+    alert('No pudimos conectar con el servidor para guardar tu pedido. Revisá tu conexión y probá de nuevo.');
+    return;
+  }
 
   let msg = `☕ *NUEVO PEDIDO TAKE-AWAY - HILDA CAFECITO*\n`;
   msg += `--------------------------------------\n`;
@@ -795,7 +799,7 @@ function openReviewModal() {
             </div>
           </div>
         `).join('');
-      } catch(e) { console.log(e); }
+      } catch(e) { console.error('Error al cargar historial de pedidos:', e); }
       lucide.createIcons();
     }
 

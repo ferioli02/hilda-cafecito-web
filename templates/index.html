@@ -844,6 +844,11 @@ function openReviewModal() {
           localStorage.setItem('hilda_user', JSON.stringify(user));
           alert(`¡Bienvenido ${user.nombre}! Tu cupón de bienvenida es: ${user.cupon_bienvenida}`);
           location.reload();
+        } else if (res.status === 429) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'Demasiados intentos. Esperá un momento y volvé a intentar.');
+        } else if (res.status === 422) {
+          alert('El email no tiene un formato válido.');
         } else {
           alert('Error: el email ya está registrado.');
         }
@@ -859,6 +864,11 @@ function openReviewModal() {
           localStorage.setItem('hilda_user', JSON.stringify(user));
           alert(`¡Hola de nuevo ${user.nombre}!`);
           location.reload();
+        } else if (res.status === 429) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'Demasiados intentos. Esperá un momento y volvé a intentar.');
+        } else if (res.status === 422) {
+          alert('El email no tiene un formato válido.');
         } else {
           alert('Email o contraseña incorrectos.');
         }

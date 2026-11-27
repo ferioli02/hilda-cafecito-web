@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, status, Depends, Header
+from fastapi import FastAPI, HTTPException, status, Depends, Header, Request
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 import os
@@ -12,6 +12,7 @@ from app.schemas import (
     OpinionCreateSchema, OpinionRespuestaSchema, OpinionToggleSchema, PromoCreateSchema
 )
 from app import crud
+from app.rate_limit import limitar
 
 app = FastAPI(
     title="Hilda Cafecito API & Menú Digital",
@@ -72,7 +73,8 @@ def ver_panel_privado():
 
 # --- ENDPOINTS DE AUTENTICACIÓN Y ROLES (RBAC) ---
 @app.post("/api/auth/login")
-def login_empleado(creds: EmpleadoLoginSchema):
+def login_empleado(creds: EmpleadoLoginSchema, request: Request):
+    limitar(request, "login_empleado", max_intentos=5, ventana_segundos=60)
     empleado = crud.autenticar_empleado(creds.usuario, creds.password)
     if not empleado:
         raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
@@ -129,7 +131,8 @@ def cambiar_stock(producto_id: str, payload: CambiarStockSchema):
 
 # --- PEDIDOS & COMANDAS ---
 @app.post("/api/pedidos", status_code=status.HTTP_201_CREATED)
-def crear_pedido(pedido: PedidoCreateSchema):
+def crear_pedido(pedido: PedidoCreateSchema, request: Request):
+    limitar(request, "crear_pedido", max_intentos=10, ventana_segundos=60)
     res = crud.registrar_comanda(pedido)
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message"))
@@ -141,14 +144,16 @@ def obtener_metricas():
 
 # --- USUARIOS (CLIENTES) ---
 @app.post("/api/usuarios/registro", status_code=status.HTTP_201_CREATED)
-def registro(u: UsuarioRegistro):
+def registro(u: UsuarioRegistro, request: Request):
+    limitar(request, "registro_usuario", max_intentos=5, ventana_segundos=60)
     user = crud.registrar_usuario(u)
     if not user:
         raise HTTPException(status_code=400, detail="El correo electrónico ya está registrado")
     return user
 
 @app.post("/api/usuarios/login")
-def login(u: UsuarioLogin):
+def login(u: UsuarioLogin, request: Request):
+    limitar(request, "login_usuario", max_intentos=5, ventana_segundos=60)
     user = crud.login_usuario(u.email, u.password)
     if not user:
         raise HTTPException(status_code=401, detail="Credenciales incorrectas")
@@ -168,7 +173,8 @@ def obtener_opiniones(solo_aprobadas: bool = True):
     return crud.listar_opiniones(solo_aprobadas=solo_aprobadas)
 
 @app.post("/api/opiniones", status_code=status.HTTP_201_CREATED)
-def enviar_opinion(op: OpinionCreateSchema):
+def enviar_opinion(op: OpinionCreateSchema, request: Request):
+    limitar(request, "crear_opinion", max_intentos=5, ventana_segundos=60)
     return crud.crear_opinion(op)
 
 @app.post("/api/opiniones/{opinion_id}/responder", dependencies=[Depends(obtener_empleado_actual)])

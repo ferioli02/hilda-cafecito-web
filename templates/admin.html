@@ -458,6 +458,9 @@
           sessionStorage.setItem('hilda_admin_token', data.token);
           sessionStorage.setItem('hilda_user_data', JSON.stringify(data.empleado));
           checkAdminSession();
+        } else if (res.status === 429) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'Demasiados intentos. Esperá un momento y volvé a intentar.');
         } else {
           alert('Usuario o contraseña incorrectos.');
         }

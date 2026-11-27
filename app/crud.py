@@ -216,16 +216,35 @@ def obtener_pedidos_usuario(usuario_id: int):
     conn.close()
     return resultado
 
-# --- PEDIDOS (VALIDACIÓN ESTRICTA DE STOCK) ---
+# --- PEDIDOS (VALIDACIÓN ESTRICTA DE STOCK Y PRECIO) ---
 def registrar_comanda(pedido: PedidoCreateSchema):
     conn = get_db()
     cursor = conn.cursor()
 
+    # Nunca confiamos en el nombre/precio que manda el cliente: los volvemos
+    # a buscar en la base para cada item. Así, si alguien manipula el pedido
+    # desde el navegador (DevTools, Postman, etc.) para pagar menos o pedir
+    # un producto agotado, el total real que se guarda sigue siendo el correcto.
+    items_validados = []
+    subtotal_real = 0
     for item in pedido.items:
-        prod = conn.execute("SELECT nombre, disponible FROM productos WHERE id = ?", (item.producto_id,)).fetchone()
-        if prod and prod["disponible"] == 0:
+        prod = conn.execute(
+            "SELECT nombre, precio, disponible FROM productos WHERE id = ?",
+            (item.producto_id,)
+        ).fetchone()
+        if not prod:
+            conn.close()
+            return {"status": "error", "message": f"El producto '{item.producto_id}' no existe."}
+        if prod["disponible"] == 0:
             conn.close()
             return {"status": "error", "message": f"El producto '{prod['nombre']}' se encuentra agotado."}
+        subtotal_real += prod["precio"] * item.cantidad
+        items_validados.append({
+            "producto_id": item.producto_id,
+            "nombre_item": prod["nombre"],
+            "cantidad": item.cantidad,
+            "precio_unitario": prod["precio"],
+        })
 
     if pedido.aplica_cupon:
         if not pedido.usuario_id:
@@ -239,24 +258,27 @@ def registrar_comanda(pedido: PedidoCreateSchema):
             conn.close()
             return {"status": "error", "message": "Ya usaste tu cupón de bienvenida."}
 
+    # 10% de descuento del cupón de bienvenida, calculado acá (no en el navegador).
+    total_real = round(subtotal_real * 0.9) if pedido.aplica_cupon else subtotal_real
+
     cursor.execute("""
         INSERT INTO pedidos (usuario_id, cliente_nombre, tiempo_retiro, medio_pago, total, notas)
         VALUES (?, ?, ?, ?, ?, ?);
-    """, (pedido.usuario_id, pedido.cliente_nombre, pedido.tiempo_retiro, pedido.medio_pago, pedido.total, pedido.notas))
+    """, (pedido.usuario_id, pedido.cliente_nombre, pedido.tiempo_retiro, pedido.medio_pago, total_real, pedido.notas))
     pedido_id = cursor.lastrowid
 
-    for item in pedido.items:
+    for item in items_validados:
         cursor.execute("""
             INSERT INTO pedido_items (pedido_id, producto_id, nombre_item, cantidad, precio_unitario)
             VALUES (?, ?, ?, ?, ?);
-        """, (pedido_id, item.producto_id, item.nombre_item, item.cantidad, item.precio_unitario))
+        """, (pedido_id, item["producto_id"], item["nombre_item"], item["cantidad"], item["precio_unitario"]))
 
     if pedido.aplica_cupon:
         cursor.execute("UPDATE usuarios SET cupon_usado = 1 WHERE id = ?", (pedido.usuario_id,))
 
     conn.commit()
     conn.close()
-    return {"status": "ok", "pedido_id": pedido_id}
+    return {"status": "ok", "pedido_id": pedido_id, "total": total_real}
 
 # --- OPINIONES CON ANTI-SPAM Y RESPUESTAS OFICIALES ---
 def listar_opiniones(solo_aprobadas: bool = True):

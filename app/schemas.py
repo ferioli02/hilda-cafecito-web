@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, EmailStr
 from typing import List, Optional
 
 # --- 1. EMPLEADOS & LOGIN ADMIN ---
@@ -51,12 +51,12 @@ class CambiarStockSchema(BaseModel):
 # --- 3. USUARIOS (CLIENTES) ---
 class UsuarioRegistro(BaseModel):
     nombre: str
-    email: str
+    email: EmailStr
     password: str
     telefono: Optional[str] = ""
 
 class UsuarioLogin(BaseModel):
-    email: str
+    email: EmailStr
     password: str
 
 # --- 4. PEDIDOS ---

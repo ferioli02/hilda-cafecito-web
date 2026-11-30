@@ -34,4 +34,19 @@ En la vista Mostrador del panel, poder elegir "Mercado Pago QR" como medio de pa
 
 ## Resultado
 
-(Lo completa la IA al terminar.)
+Archivos cambiados:
+- `templates/admin.html`
+- `tareas/T02-cobro-qr-mostrador-ui.md`
+
+Qué hice:
+- Agregué la opción "Mercado Pago QR" al medio de pago del mostrador.
+- Implementé el flujo posterior a registrar la venta: inicio el cobro con `adminFetch`, muestro el QR en un modal y consulto el estado cada 3 segundos.
+- Mostré los estados aprobado, cancelado/vencido y agregué cancelación y limpieza de intervalos; 503/502 muestran el `detail` sin abrir el modal.
+- Validé que los cambios quedaron solo en los archivos indicados y probé la carga de la ruta `/gestion-hilda`.
+
+### Correcciones
+
+- Al detectar `processed`, `finalizarVentaMostrador()` se ejecuta inmediatamente y el `setTimeout` de 2 segundos solo cierra el modal.
+- La X superior cancela la order y cierra mientras el cobro sigue pendiente; al estar en un estado final cierra normalmente.
+- Si `QRCode.toCanvas` falla, se oculta el canvas y el modal permanece abierto.
+- Se simplificó el manejo de errores de inicio del cobro QR.

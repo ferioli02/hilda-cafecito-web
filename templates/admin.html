@@ -258,6 +258,7 @@
                   <option value="Efectivo">Efectivo</option>
                   <option value="Cuenta DNI">Cuenta DNI</option>
                   <option value="Mercado Pago">Mercado Pago / Transferencia</option>
+                  <option value="Mercado Pago QR">Mercado Pago QR</option>
                 </select>
                 <button onclick="confirmarVentaMostrador()" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-2.5 rounded-xl text-xs transition-all">
                   Confirmar Venta
@@ -530,11 +531,36 @@
     </div>
   </div>
 
+  <!-- MODAL: Cobro con Mercado Pago QR -->
+  <div id="cobroQrModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative text-center">
+      <button onclick="manejarCierreCobroQr()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark hover:bg-brand-pinkMuted" aria-label="Cerrar">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <h3 class="font-serif font-bold text-xl text-brand-greenDark pr-8" id="cobroQrTitulo">Cobrando</h3>
+      <p class="text-sm font-semibold text-brand-greenAccent mt-2" id="cobroQrDescripcion"></p>
+      <canvas id="cobroQrCanvas" class="mx-auto mt-4 rounded-2xl border border-brand-pinkMuted bg-white hidden"></canvas>
+      <p class="text-sm font-bold mt-4 min-h-5" id="cobroQrEstado"></p>
+      <div class="grid grid-cols-1 gap-2 mt-4">
+        <button id="cobroQrCancelar" onclick="cancelarCobroQr()" class="w-full bg-brand-pinkLight hover:bg-brand-pinkMuted text-brand-pinkDark font-bold py-2.5 rounded-xl text-xs transition-all">
+          Cancelar cobro
+        </button>
+        <button id="cobroQrCerrar" onclick="cerrarModalCobroQr()" class="hidden w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-2.5 rounded-xl text-xs transition-all">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let currentTab = 'dashboard';
     let chartProductsInstance = null;
     let chartPaymentsInstance = null;
     let registeredUsersData = [];
+    let cobroQrIntervalId = null;
+    let cobroQrPedidoId = null;
+    let cobroQrApprovalTimeoutId = null;
+    let cobroQrEstadoFinal = false;
 
     // Escapa texto que viene de clientes (nombre, comentarios, notas) antes de
     // insertarlo con innerHTML, para evitar XSS persistente.
@@ -972,15 +998,143 @@
           alert(`No se pudo registrar la venta: ${data.detail || 'error desconocido'}`);
           return;
         }
-        alert(`Venta registrada (#${data.pedido_id}) por $${data.total.toLocaleString('es-AR')}.`);
-        vaciarCarritoMostrador();
-        await cargarEstadoCaja();
-        const res2 = await fetch('/api/productos?solo_disponibles=true');
-        mostradorProductosCache = await res2.json();
-        renderMostradorProductos();
+
+        if (medioPago === 'Mercado Pago QR') {
+          await iniciarCobroQrMostrador(data.pedido_id, data.total);
+        } else {
+          alert(`Venta registrada (#${data.pedido_id}) por $${data.total.toLocaleString('es-AR')}.`);
+          await finalizarVentaMostrador();
+        }
       } catch (e) {
         alert('Error de conexión al registrar la venta.');
       }
+    }
+
+    async function finalizarVentaMostrador() {
+      vaciarCarritoMostrador();
+      await cargarEstadoCaja();
+      const res = await fetch('/api/productos?solo_disponibles=true');
+      mostradorProductosCache = await res.json();
+      renderMostradorProductos();
+    }
+
+    async function iniciarCobroQrMostrador(pedidoId, total) {
+      try {
+        const res = await adminFetch(`/api/pedidos/${pedidoId}/cobro-qr`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.detail || 'No se pudo iniciar el cobro con Mercado Pago.');
+          return;
+        }
+
+        cobroQrPedidoId = pedidoId;
+        cobroQrEstadoFinal = false;
+        document.getElementById('cobroQrTitulo').innerText =
+          `Cobrando $${total.toLocaleString('es-AR')}: el cliente escanea el QR del mostrador con la app de Mercado Pago`;
+        document.getElementById('cobroQrDescripcion').innerText = '';
+        document.getElementById('cobroQrEstado').innerText = '';
+        document.getElementById('cobroQrEstado').className = 'text-sm font-bold mt-4 min-h-5';
+        document.getElementById('cobroQrCancelar').classList.remove('hidden');
+        document.getElementById('cobroQrCerrar').classList.add('hidden');
+
+        const canvas = document.getElementById('cobroQrCanvas');
+        if (data.qr_data && typeof QRCode !== 'undefined') {
+          canvas.classList.remove('hidden');
+          try {
+            await QRCode.toCanvas(canvas, data.qr_data, { width: 220, margin: 2 });
+          } catch (e) {
+            canvas.classList.add('hidden');
+          }
+        } else {
+          canvas.classList.add('hidden');
+        }
+
+        document.getElementById('cobroQrModal').classList.remove('hidden');
+        lucide.createIcons();
+
+        if (cobroQrIntervalId) clearInterval(cobroQrIntervalId);
+        cobroQrIntervalId = setInterval(() => consultarCobroQrMostrador(pedidoId), 3000);
+      } catch (e) {
+        alert('Error de conexión al iniciar el cobro QR.');
+      }
+    }
+
+    async function consultarCobroQrMostrador(pedidoId) {
+      try {
+        const res = await adminFetch(`/api/pedidos/${pedidoId}/cobro-qr`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return;
+
+        if (data.estado === 'processed') {
+          if (cobroQrIntervalId) {
+            clearInterval(cobroQrIntervalId);
+            cobroQrIntervalId = null;
+          }
+          cobroQrEstadoFinal = true;
+          const estado = document.getElementById('cobroQrEstado');
+          estado.innerText = 'Pago aprobado';
+          estado.className = 'text-sm font-bold mt-4 min-h-5 text-emerald-700';
+          document.getElementById('cobroQrCancelar').classList.add('hidden');
+          document.getElementById('cobroQrCerrar').classList.remove('hidden');
+
+          await finalizarVentaMostrador();
+          cobroQrApprovalTimeoutId = setTimeout(() => {
+            cerrarModalCobroQr();
+          }, 2000);
+        } else if (data.estado === 'canceled' || data.estado === 'expired') {
+          if (cobroQrIntervalId) {
+            clearInterval(cobroQrIntervalId);
+            cobroQrIntervalId = null;
+          }
+          cobroQrEstadoFinal = true;
+          const estado = document.getElementById('cobroQrEstado');
+          estado.innerText =
+            `No se cobró. El pedido #${pedidoId} quedó registrado sin pagar: cobralo con otro medio.`;
+          estado.className = 'text-sm font-bold mt-4 min-h-5 text-rose-700';
+          document.getElementById('cobroQrCancelar').classList.add('hidden');
+          document.getElementById('cobroQrCerrar').classList.remove('hidden');
+        }
+      } catch (e) {
+        console.error('Error al consultar el cobro QR:', e);
+      }
+    }
+
+    async function cancelarCobroQr() {
+      if (!cobroQrPedidoId) return;
+      const pedidoId = cobroQrPedidoId;
+      try {
+        const res = await adminFetch(`/api/pedidos/${pedidoId}/cobro-qr/cancelar`, { method: 'POST' });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'No se pudo cancelar el cobro.');
+        }
+      } catch (e) {
+        alert('Error de conexión al cancelar el cobro.');
+      }
+      cerrarModalCobroQr();
+    }
+
+    function manejarCierreCobroQr() {
+      if (cobroQrEstadoFinal) {
+        cerrarModalCobroQr();
+      } else {
+        cancelarCobroQr();
+      }
+    }
+
+    function cerrarModalCobroQr() {
+      if (cobroQrIntervalId) {
+        clearInterval(cobroQrIntervalId);
+        cobroQrIntervalId = null;
+      }
+      if (cobroQrApprovalTimeoutId) {
+        clearTimeout(cobroQrApprovalTimeoutId);
+        cobroQrApprovalTimeoutId = null;
+      }
+      document.getElementById('cobroQrModal').classList.add('hidden');
+      document.getElementById('cobroQrCanvas').classList.add('hidden');
+      cobroQrEstadoFinal = false;
+      cobroQrPedidoId = null;
     }
 
     // ===== MESAS (QR para pedir y, más adelante, pagar) =====

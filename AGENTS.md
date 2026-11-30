@@ -8,6 +8,7 @@ Este archivo lo leen todas las IAs que trabajan en el repo (Antigravity/Gemini, 
 - Hacé **solo** lo que pide la ficha de la tarea. No toques archivos que la ficha no nombra: si creés que hace falta, anotalo en el Resultado en vez de hacerlo.
 - Al terminar, completá la sección `## Resultado` al final de la ficha con: archivos que cambiaste, qué hiciste (3 a 5 líneas) y cómo lo probaste.
 - No hagas commits ni push. Git lo maneja Lucio.
+- Todo lo que hace una IA lo audita Claude antes del commit. Si la auditoría pide correcciones, se hacen en el mismo chat y se anotan en el Resultado, en un apartado `### Correcciones`.
 
 ## El proyecto
 
@@ -15,7 +16,7 @@ App web de una cafetería: menú público con pedidos (take-away y por QR de mes
 
 - Backend: Python + FastAPI. Base SQLite con `sqlite3` puro, sin ORM (a propósito: es un proyecto para aprender SQL).
 - Frontend: HTML y JavaScript sin frameworks, Tailwind por CDN, íconos Lucide.
-- Para levantarlo: `uvicorn app.main:app --reload` desde la raíz del repo.
+- Para levantarlo: `python -m uvicorn app.main:app --reload` desde la raíz del repo (en la compu de Lucio, `uvicorn` solo no está en el PATH).
 
 | Archivo | Qué tiene |
 |---|---|
@@ -44,4 +45,6 @@ App web de una cafetería: menú público con pedidos (take-away y por QR de mes
 - Se usa **Orders API**: `POST https://api.mercadopago.com/v1/orders` con `"type": "qr"`. Nunca uses los endpoints viejos `/instore/...`.
 - Credenciales de **prueba** en `.env` (ver `.env.example`): `MP_ACCESS_TOKEN`.
 - Sucursal creada: `store_id 90675112` (external_id `HILDA-001`).
-- Cajas: `HILDAMOSTRADOR` (modo `hybrid`) y `HILDAMESAS` (flujo de mesas en definición). Los external_id de las cajas solo aceptan letras y números, sin guiones.
+- Mostrador: caja `HILDAMOSTRADOR`, modo `hybrid` (ya implementado en `app/mp_qr.py`). Los external_id de las cajas solo aceptan letras y números, sin guiones.
+- Mesas: el cliente paga desde su celular con **Checkout Pro** (botón "Pagar con Mercado Pago"), no con QR: un QR en la misma pantalla del celular no se puede escanear. La caja `HILDAMESAS` existe pero no se usa por ahora.
+- Una caja en modo `hybrid` admite una sola order activa a la vez.

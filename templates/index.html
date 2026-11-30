@@ -132,6 +132,11 @@
       </div>
     </header>
 
+    <div id="mesaBanner" class="hidden mx-4 sm:mx-8 mt-4 bg-brand-greenDark text-white px-4 py-3 rounded-2xl shadow-md flex items-center gap-2.5">
+      <i data-lucide="utensils" class="w-5 h-5 text-brand-pinkMuted shrink-0"></i>
+      <p class="text-xs sm:text-sm font-bold">Pedido para <span id="mesaBannerNumero"></span> · se prepara y se lleva directo a tu mesa</p>
+    </div>
+
     <div id="promosBannerContainer" class="px-4 sm:px-8 pt-4 pb-1 space-y-2.5"></div>
 
     <div class="px-4 sm:px-8 pt-2 pb-2">
@@ -169,7 +174,7 @@
       <button onclick="openCartModal()" class="w-full bg-brand-pinkDark hover:bg-brand-pinkAccent text-white font-bold py-3.5 px-5 rounded-2xl shadow-2xl flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="bg-white/20 px-2.5 py-1 rounded-xl text-xs font-black" id="cartCountBadge">0 ítems</div>
-          <span class="text-sm font-bold">Ver Comanda Take-Away</span>
+          <span class="text-sm font-bold" id="cartBarLabel">Ver Comanda Take-Away</span>
         </div>
         <div class="flex items-center gap-1 text-base font-extrabold" id="cartTotalText">$0 <i data-lucide="chevron-right" class="w-5 h-5"></i></div>
       </button>
@@ -240,12 +245,12 @@
   <div id="cartModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full max-w-md bg-brand-cream rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col shadow-2xl border border-brand-pinkMuted overflow-hidden">
       <div class="p-4 border-b border-brand-pinkMuted/60 flex items-center justify-between bg-white">
-        <h3 class="font-serif font-bold text-lg text-brand-greenDark">Tu Comanda Take-Away</h3>
+        <h3 class="font-serif font-bold text-lg text-brand-greenDark" id="cartModalTitle">Tu Comanda Take-Away</h3>
         <button onclick="closeCartModal()" class="p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="p-4 overflow-y-auto flex-1 space-y-2.5" id="cartItemsList"></div>
       <div class="p-4 bg-brand-pinkLight/50 border-t border-brand-pinkMuted space-y-2.5">
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 gap-2" id="custNameTimeGrid">
           <input type="text" id="custName" placeholder="Tu Nombre" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
           <select id="custTime" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
             <option value="En 10 minutos">En 10 minutos ⚡</option>
@@ -351,6 +356,46 @@
     let currentStoryProduct = null;
     let currentUser = JSON.parse(localStorage.getItem('hilda_user') || 'null');
     let isRegisterMode = false;
+    // Si se entra desde el QR de una mesa (/mesa/<numero>?token=...), acá
+    // queda { id, numero } una vez validado contra el servidor. Mientras es
+    // null, la página se comporta como el menú normal de take-away.
+    let mesaActual = null;
+
+    // Lee /mesa/<numero> de la URL + ?token=... y lo valida contra el
+    // servidor (igual que hace el panel admin, pero del lado del cliente).
+    // Nunca confiamos en lo que dice la URL sin que el backend lo confirme:
+    // así nadie puede "ser" la mesa 5 escribiendo la URL a mano sin el token.
+    async function detectarMesa() {
+      const match = window.location.pathname.match(/^\/mesa\/([^\/]+)\/?$/);
+      const token = new URLSearchParams(window.location.search).get('token');
+      if (!match || !token) return;
+      const numero = decodeURIComponent(match[1]);
+      try {
+        const res = await fetch(`/api/mesas/validar?numero=${encodeURIComponent(numero)}&token=${encodeURIComponent(token)}`);
+        if (!res.ok) {
+          console.warn('QR de mesa inválido, deshabilitada o vencido: se muestra el menú normal.');
+          return;
+        }
+        mesaActual = await res.json(); // { id, numero }
+        aplicarContextoMesa();
+      } catch (e) {
+        console.error('Error al validar la mesa:', e);
+      }
+    }
+
+    // Ajusta la interfaz una vez confirmada la mesa: cartel arriba, el
+    // selector de "tiempo de retiro" deja de tener sentido (el pedido se
+    // entrega en la mesa, no se retira), y el modal/botón del carrito avisan
+    // que es un pedido de mesa y no de take-away.
+    function aplicarContextoMesa() {
+      if (!mesaActual) return;
+      document.getElementById('mesaBannerNumero').innerText = `Mesa ${mesaActual.numero}`;
+      document.getElementById('mesaBanner').classList.remove('hidden');
+      document.getElementById('custNameTimeGrid').classList.replace('grid-cols-2', 'grid-cols-1');
+      document.getElementById('custTime').classList.add('hidden');
+      document.getElementById('cartModalTitle').innerText = `Tu Pedido · Mesa ${mesaActual.numero}`;
+      document.getElementById('cartBarLabel').innerText = `Ver Pedido · Mesa ${mesaActual.numero}`;
+    }
 
     function cerrarSesion() {
      localStorage.removeItem('hilda_user');
@@ -367,6 +412,7 @@
     }
 
     async function initApp() {
+      await detectarMesa();
       if (currentUser) {
         document.getElementById('custName').value = currentUser.nombre;
         const authNameEl = document.getElementById('userAuthName');
@@ -653,7 +699,7 @@
 async function sendOrderWhatsApp() {
   if (cart.length === 0) return;
   const name = document.getElementById('custName').value.trim() || 'Cliente';
-  const time = document.getElementById('custTime').value;
+  const time = mesaActual ? `Consumo en el salón (Mesa ${mesaActual.numero})` : document.getElementById('custTime').value;
   const payment = document.getElementById('custPayment').value;
   const notes = document.getElementById('custNotes').value.trim();
   const subtotal = cart.reduce((sum, item) => sum + (item.precio * item.qty), 0);
@@ -679,7 +725,8 @@ async function sendOrderWhatsApp() {
           nombre_item: item.nombre,
           cantidad: item.qty,
           precio_unitario: item.precio
-        }))
+        })),
+        mesa_id: mesaActual ? mesaActual.id : null
       })
     });
     const result = await res.json();
@@ -697,10 +744,12 @@ async function sendOrderWhatsApp() {
     return;
   }
 
-  let msg = `☕ *NUEVO PEDIDO TAKE-AWAY - HILDA CAFECITO*\n`;
+  let msg = mesaActual
+    ? `🍽️ *NUEVO PEDIDO EN MESA ${mesaActual.numero} - HILDA CAFECITO*\n`
+    : `☕ *NUEVO PEDIDO TAKE-AWAY - HILDA CAFECITO*\n`;
   msg += `--------------------------------------\n`;
   msg += `👤 *Cliente:* ${name}\n`;
-  msg += `⏱️ *Retiro estimado:* ${time}\n`;
+  msg += mesaActual ? `🍽️ *Mesa:* ${mesaActual.numero}\n` : `⏱️ *Retiro estimado:* ${time}\n`;
   msg += `💳 *Pago:* ${payment}\n\n`;
   msg += `📋 *DETALLE DEL PEDIDO:*\n`;
   cart.forEach(item => {

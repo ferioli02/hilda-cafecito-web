@@ -11,6 +11,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -90,6 +91,14 @@
           <button onclick="switchTab('productos')" id="tabBtn-productos" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
             <i data-lucide="coffee" class="w-4 h-4"></i>
             <span>Catálogo & Stock (ABM)</span>
+          </button>
+          <button onclick="switchTab('caja')" id="tabBtn-caja" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
+            <i data-lucide="banknote" class="w-4 h-4"></i>
+            <span>Caja & Venta Mostrador</span>
+          </button>
+          <button onclick="switchTab('mesas')" id="tabBtn-mesas" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+            <span>Mesas (QR)</span>
           </button>
           <button onclick="switchTab('promos')" id="tabBtn-promos" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
@@ -192,7 +201,112 @@
             <span>Nuevo Producto</span>
           </button>
         </div>
+        <div id="stockBajoBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3.5 text-xs font-semibold flex items-start gap-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+          <span id="stockBajoBannerTexto"></span>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="adminProductsGrid"></div>
+      </section>
+
+      <!-- 2b. CAJA & VENTA MOSTRADOR -->
+      <section id="view-caja" class="hidden space-y-6">
+        <!-- Estado de la caja -->
+        <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h3 class="font-serif font-bold text-base text-brand-greenDark">Estado de la Caja</h3>
+              <p class="text-xs text-brand-greenAccent mt-0.5" id="cajaEstadoTexto">Cargando...</p>
+            </div>
+            <div class="flex gap-2">
+              <button id="btnAbrirCaja" onclick="abrirCaja()" class="hidden px-4 py-2 rounded-xl bg-brand-greenDark text-white text-xs font-bold hover:bg-brand-greenAccent transition-all">Abrir Caja</button>
+              <button id="btnCerrarCaja" onclick="cerrarCaja()" class="hidden px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition-all">Cerrar Caja</button>
+            </div>
+          </div>
+          <div id="cajaResumenActual" class="hidden mt-4 pt-4 border-t border-brand-pinkLight grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <span class="text-[10px] font-bold uppercase text-brand-greenAccent">Comandas</span>
+              <p class="text-xl font-black text-brand-greenDark" id="cajaKpiPedidos">0</p>
+            </div>
+            <div>
+              <span class="text-[10px] font-bold uppercase text-brand-greenAccent">Total</span>
+              <p class="text-xl font-black text-brand-pinkDark" id="cajaKpiTotal">$0</p>
+            </div>
+            <div class="col-span-2 sm:col-span-2" id="cajaPorMedioPago"></div>
+          </div>
+        </div>
+
+        <!-- Venta rapida de mostrador -->
+        <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+          <h3 class="font-serif font-bold text-base text-brand-greenDark mb-1">Venta Rápida (Mostrador)</h3>
+          <p class="text-xs text-brand-greenAccent mb-4">Para un cliente que paga y se lleva el pedido en el momento, sin pasar por WhatsApp.</p>
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+            <div class="lg:col-span-3">
+              <input type="text" id="mostradorBuscar" placeholder="Buscar producto..." oninput="renderMostradorProductos()" class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted mb-3">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-80 overflow-y-auto pr-1" id="mostradorProductosGrid"></div>
+            </div>
+            <div class="lg:col-span-2 bg-brand-pinkLight/40 rounded-2xl p-4 flex flex-col">
+              <h4 class="font-bold text-xs text-brand-greenDark mb-2">Carrito</h4>
+              <div class="flex-1 space-y-1.5 overflow-y-auto max-h-56" id="mostradorCarritoLista">
+                <p class="text-xs text-gray-400" id="mostradorCarritoVacio">Todavía no agregaste productos.</p>
+              </div>
+              <div class="pt-3 mt-3 border-t border-brand-pinkMuted space-y-2">
+                <div class="flex items-center justify-between text-sm font-black text-brand-greenDark">
+                  <span>Total</span>
+                  <span id="mostradorTotal">$0</span>
+                </div>
+                <select id="mostradorMedioPago" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+                  <option value="Efectivo">Efectivo</option>
+                  <option value="Cuenta DNI">Cuenta DNI</option>
+                  <option value="Mercado Pago">Mercado Pago / Transferencia</option>
+                </select>
+                <button onclick="confirmarVentaMostrador()" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-2.5 rounded-xl text-xs transition-all">
+                  Confirmar Venta
+                </button>
+                <button onclick="vaciarCarritoMostrador()" class="w-full text-center text-[11px] text-rose-500 hover:text-rose-700 font-semibold">Vaciar carrito</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Historial de cierres -->
+        <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+          <h3 class="font-serif font-bold text-base text-brand-greenDark mb-4">Historial de Cierres</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-brand-pinkLight text-brand-greenDark uppercase text-[10px] font-bold">
+                <tr>
+                  <th class="p-3">Apertura</th>
+                  <th class="p-3">Cierre</th>
+                  <th class="p-3">Comandas</th>
+                  <th class="p-3">Total</th>
+                  <th class="p-3">Notas</th>
+                </tr>
+              </thead>
+              <tbody id="cajaHistorialTableBody" class="divide-y divide-brand-pinkLight"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2b. MESAS (QR para pedir y, más adelante, pagar) -->
+      <section id="view-mesas" class="hidden space-y-6">
+        <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
+          <p class="text-xs text-brand-greenAccent font-medium mb-4">
+            Cada mesa tiene su propio código QR. El cliente lo escanea, entra al menú ya identificado con esa mesa, y pide desde ahí.
+            Si el QR se pierde o se daña, regenerálo — el papel viejo deja de funcionar al instante.
+          </p>
+          <form onsubmit="crearMesa(event)" class="flex items-end gap-2 max-w-xs">
+            <div class="flex-1">
+              <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Número / nombre de mesa</label>
+              <input type="text" id="nuevaMesaNumero" required placeholder="Ej: 5, Terraza 2..." class="w-full bg-white text-xs px-3.5 py-2.5 rounded-xl border border-brand-pinkMuted">
+            </div>
+            <button type="submit" class="bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-2.5 px-4 rounded-xl text-xs shadow-md transition-all">
+              Agregar
+            </button>
+          </form>
+        </div>
+
+        <div id="mesasGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </section>
 
       <!-- 3. PROMOS -->
@@ -314,6 +428,23 @@
             <span class="text-[11px] text-emerald-700 font-bold">✓ Foto lista</span>
           </div>
           <input type="hidden" id="prodImageBase64">
+        </div>
+
+        <div class="p-3 bg-brand-pinkLight/60 rounded-2xl border border-brand-pinkMuted space-y-2">
+          <label class="flex items-center gap-2 text-xs font-bold text-brand-greenDark cursor-pointer">
+            <input type="checkbox" id="prodControlaStock" onchange="toggleStockFields()" class="rounded text-brand-greenDark">
+            <span>Controlar stock real (para productos con cantidad limitada)</span>
+          </label>
+          <div id="prodStockFields" class="hidden grid grid-cols-2 gap-2.5 pt-1">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Stock Actual</label>
+              <input type="number" id="prodStockActual" min="0" placeholder="0" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Alertar si baja de</label>
+              <input type="number" id="prodStockMinimo" min="0" placeholder="5" class="w-full bg-white text-xs px-3 py-2 rounded-xl border border-brand-pinkMuted">
+            </div>
+          </div>
         </div>
 
         <button type="submit" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all mt-2">
@@ -483,7 +614,7 @@
 
     function switchTab(tab) {
       currentTab = tab;
-      ['dashboard', 'productos', 'promos', 'opiniones', 'usuarios', 'equipo'].forEach(t => {
+      ['dashboard', 'productos', 'caja', 'mesas', 'promos', 'opiniones', 'usuarios', 'equipo'].forEach(t => {
         const viewEl = document.getElementById(`view-${t}`);
         const btnEl = document.getElementById(`tabBtn-${t}`);
         if (viewEl) viewEl.classList.add('hidden');
@@ -499,6 +630,8 @@
       const titles = {
         dashboard: 'Dashboard & Métricas',
         productos: 'Catálogo de Productos & Control de Stock (ABM)',
+        caja: 'Caja & Venta Mostrador',
+        mesas: 'Mesas (QR para pedir y pagar)',
         promos: 'Promociones del Día / Mes',
         opiniones: 'Reseñas de Clientes',
         equipo: 'Gestión de Empleados & Permisos',
@@ -511,6 +644,8 @@
     function loadCurrentViewData() {
       if (currentTab === 'dashboard') loadDashboard();
       if (currentTab === 'productos') loadAdminProducts();
+      if (currentTab === 'caja') loadCajaView();
+      if (currentTab === 'mesas') loadMesasView();
       if (currentTab === 'promos') loadAdminPromos();
       if (currentTab === 'opiniones') loadAdminOpiniones();
       if (currentTab === 'usuarios') loadAdminUsuarios();
@@ -565,6 +700,7 @@
     }
 
     async function loadAdminProducts() {
+      cargarStockBajo();
       try {
         const res = await fetch('/api/productos');
         const productos = await res.json();
@@ -586,8 +722,21 @@
               </div>
             </div>
 
-            <div class="mt-4 pt-3 border-t border-brand-pinkLight flex items-center justify-between gap-2">
-              <button onclick="toggleProductStock('${p.id}', ${p.disponible ? 0 : 1})" 
+            ${p.controla_stock ? `
+              <div class="mt-3 flex items-center justify-between gap-2 bg-brand-pinkLight/50 rounded-xl p-2 text-xs ${p.stock_actual <= p.stock_minimo ? 'ring-1 ring-amber-400' : ''}">
+                <span class="font-bold ${p.stock_actual <= p.stock_minimo ? 'text-amber-700' : 'text-brand-greenDark'}">
+                  Stock: ${p.stock_actual}${p.stock_actual <= p.stock_minimo ? ' ⚠️' : ''}
+                </span>
+                <div class="flex items-center gap-1">
+                  <button onclick="ajustarStockActual('${p.id}', -1, 'sumar')" class="w-5 h-5 rounded-full bg-white text-brand-pinkDark font-bold shadow-xs">-</button>
+                  <button onclick="ajustarStockActual('${p.id}', 1, 'sumar')" class="w-5 h-5 rounded-full bg-white text-brand-pinkDark font-bold shadow-xs">+</button>
+                  <button onclick="ajustarStockActual('${p.id}', 10, 'sumar')" class="px-1.5 h-5 rounded-full bg-white text-[10px] text-brand-greenDark font-bold shadow-xs">+10</button>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="mt-3 pt-3 border-t border-brand-pinkLight flex items-center justify-between gap-2">
+              <button onclick="toggleProductStock('${p.id}', ${p.disponible ? 0 : 1})"
                       class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all ${p.disponible ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">
                 ${p.disponible ? 'Pausar (Sin Stock)' : 'Activar (Hay Stock)'}
               </button>
@@ -613,6 +762,320 @@
         body: JSON.stringify({ disponible: nuevoEstado })
       });
       loadAdminProducts();
+    }
+
+    async function ajustarStockActual(id, cantidad, modo) {
+      await adminFetch(`/api/productos/${id}/stock-actual`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cantidad, modo })
+      });
+      loadAdminProducts();
+    }
+
+    async function cargarStockBajo() {
+      try {
+        const res = await adminFetch('/api/admin/stock-bajo');
+        const bajos = await res.json();
+        const banner = document.getElementById('stockBajoBanner');
+        if (bajos.length > 0) {
+          document.getElementById('stockBajoBannerTexto').innerText =
+            `Stock bajo en ${bajos.length} producto(s): ${bajos.map(p => `${p.nombre} (${p.stock_actual})`).join(', ')}`;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      } catch (e) { console.error('Error al cargar stock bajo:', e); }
+    }
+
+    // ===== CAJA & VENTA MOSTRADOR =====
+    let mostradorCarrito = [];
+    let mostradorProductosCache = [];
+
+    async function loadCajaView() {
+      await cargarEstadoCaja();
+      await cargarHistorialCaja();
+      try {
+        const res = await fetch('/api/productos?solo_disponibles=true');
+        mostradorProductosCache = await res.json();
+        renderMostradorProductos();
+      } catch (e) { console.error('Error al cargar productos para mostrador:', e); }
+      renderCarritoMostrador();
+      lucide.createIcons();
+    }
+
+    async function cargarEstadoCaja() {
+      try {
+        const res = await adminFetch('/api/caja/actual');
+        const data = await res.json();
+        const btnAbrir = document.getElementById('btnAbrirCaja');
+        const btnCerrar = document.getElementById('btnCerrarCaja');
+        const resumen = document.getElementById('cajaResumenActual');
+        if (data.abierta) {
+          document.getElementById('cajaEstadoTexto').innerText = `Caja abierta desde ${data.fecha_apertura}`;
+          btnAbrir.classList.add('hidden');
+          btnCerrar.classList.remove('hidden');
+          resumen.classList.remove('hidden');
+          document.getElementById('cajaKpiPedidos').innerText = data.total_pedidos || 0;
+          document.getElementById('cajaKpiTotal').innerText = `$${(data.total_ingresos || 0).toLocaleString('es-AR')}`;
+          const porMedio = data.por_medio_pago || {};
+          document.getElementById('cajaPorMedioPago').innerHTML = Object.keys(porMedio).length
+            ? Object.entries(porMedio).map(([medio, total]) => `
+                <span class="inline-block mr-3 text-xs"><strong>${escapeHtml(medio)}:</strong> $${total.toLocaleString('es-AR')}</span>
+              `).join('')
+            : '<span class="text-xs text-gray-400">Todavía no hay ventas en esta caja.</span>';
+        } else {
+          document.getElementById('cajaEstadoTexto').innerText = 'No hay ninguna caja abierta.';
+          btnAbrir.classList.remove('hidden');
+          btnCerrar.classList.add('hidden');
+          resumen.classList.add('hidden');
+        }
+      } catch (e) { console.error('Error al cargar estado de caja:', e); }
+    }
+
+    async function abrirCaja() {
+      try {
+        const res = await adminFetch('/api/caja/abrir', { method: 'POST' });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'No se pudo abrir la caja.');
+          return;
+        }
+        await cargarEstadoCaja();
+      } catch (e) { alert('Error de conexión al abrir la caja.'); }
+    }
+
+    async function cerrarCaja() {
+      if (!confirm('¿Cerrar la caja? Se guarda un resumen con los totales de este turno.')) return;
+      try {
+        const res = await adminFetch('/api/caja/cerrar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notas: '' })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'No se pudo cerrar la caja.');
+          return;
+        }
+        await cargarEstadoCaja();
+        await cargarHistorialCaja();
+      } catch (e) { alert('Error de conexión al cerrar la caja.'); }
+    }
+
+    async function cargarHistorialCaja() {
+      try {
+        const res = await adminFetch('/api/caja/historial');
+        const historial = await res.json();
+        document.getElementById('cajaHistorialTableBody').innerHTML = historial.map(c => `
+          <tr>
+            <td class="p-3">${c.fecha_apertura}</td>
+            <td class="p-3">${c.fecha_cierre || '-'}</td>
+            <td class="p-3 font-bold text-brand-greenDark">${c.total_pedidos}</td>
+            <td class="p-3 font-black text-brand-pinkDark">$${(c.total_ingresos || 0).toLocaleString('es-AR')}</td>
+            <td class="p-3 text-[11px] text-gray-500">${escapeHtml(c.notas) || '-'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" class="p-3 text-gray-400">Todavía no hay cierres registrados.</td></tr>';
+      } catch (e) { console.error('Error al cargar historial de caja:', e); }
+    }
+
+    function renderMostradorProductos() {
+      const filtro = (document.getElementById('mostradorBuscar').value || '').toLowerCase();
+      const grid = document.getElementById('mostradorProductosGrid');
+      const filtrados = mostradorProductosCache.filter(p => p.nombre.toLowerCase().includes(filtro));
+      grid.innerHTML = filtrados.map(p => `
+        <button onclick="agregarAlCarritoMostrador('${p.id}')" class="text-left bg-white border border-brand-pinkMuted rounded-xl p-2.5 hover:border-brand-pinkAccent transition-all">
+          <p class="text-[11px] font-bold text-brand-greenDark leading-tight">${escapeHtml(p.nombre)}</p>
+          <p class="text-xs font-black text-brand-pinkDark">$${p.precio.toLocaleString('es-AR')}</p>
+        </button>
+      `).join('') || '<p class="text-xs text-gray-400 col-span-full">No se encontraron productos.</p>';
+    }
+
+    function agregarAlCarritoMostrador(productoId) {
+      const prod = mostradorProductosCache.find(p => p.id === productoId);
+      if (!prod) return;
+      const existente = mostradorCarrito.find(i => i.id === productoId);
+      if (existente) {
+        existente.cantidad += 1;
+      } else {
+        mostradorCarrito.push({ id: prod.id, nombre: prod.nombre, precio: prod.precio, cantidad: 1 });
+      }
+      renderCarritoMostrador();
+    }
+
+    function cambiarCantidadCarritoMostrador(productoId, delta) {
+      const item = mostradorCarrito.find(i => i.id === productoId);
+      if (!item) return;
+      item.cantidad += delta;
+      if (item.cantidad <= 0) {
+        mostradorCarrito = mostradorCarrito.filter(i => i.id !== productoId);
+      }
+      renderCarritoMostrador();
+    }
+
+    function vaciarCarritoMostrador() {
+      mostradorCarrito = [];
+      renderCarritoMostrador();
+    }
+
+    function renderCarritoMostrador() {
+      const lista = document.getElementById('mostradorCarritoLista');
+      if (mostradorCarrito.length === 0) {
+        // Reconstruimos el aviso de "carrito vacío" en vez de reutilizar el
+        // <p> original: ese nodo se pierde para siempre la primera vez que
+        // lista.innerHTML se reemplaza con ítems (quedaba fuera del DOM sin
+        // volver a crearse), y entonces document.getElementById de acá abajo
+        // devolvía null en cualquier render posterior — eso rompía el carrito
+        // a partir del segundo producto agregado (quedaba "trabado").
+        lista.innerHTML = '<p class="text-xs text-gray-400" id="mostradorCarritoVacio">Todavía no agregaste productos.</p>';
+      } else {
+        lista.innerHTML = mostradorCarrito.map(item => `
+          <div class="flex items-center justify-between text-xs bg-white rounded-lg px-2.5 py-1.5">
+            <span class="font-semibold text-brand-dark truncate pr-2">${escapeHtml(item.nombre)}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="cambiarCantidadCarritoMostrador('${item.id}', -1)" class="w-5 h-5 rounded-full bg-brand-pinkLight text-brand-pinkDark font-bold">-</button>
+              <span class="w-4 text-center font-bold">${item.cantidad}</span>
+              <button onclick="cambiarCantidadCarritoMostrador('${item.id}', 1)" class="w-5 h-5 rounded-full bg-brand-pinkLight text-brand-pinkDark font-bold">+</button>
+              <span class="font-black text-brand-greenDark w-14 text-right">$${(item.precio * item.cantidad).toLocaleString('es-AR')}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+      const total = mostradorCarrito.reduce((sum, i) => sum + i.precio * i.cantidad, 0);
+      document.getElementById('mostradorTotal').innerText = `$${total.toLocaleString('es-AR')}`;
+    }
+
+    async function confirmarVentaMostrador() {
+      if (mostradorCarrito.length === 0) {
+        alert('Agregá al menos un producto al carrito.');
+        return;
+      }
+      const medioPago = document.getElementById('mostradorMedioPago').value;
+      const total = mostradorCarrito.reduce((sum, i) => sum + i.precio * i.cantidad, 0);
+      try {
+        const res = await fetch('/api/pedidos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cliente_nombre: 'Venta Mostrador',
+            tiempo_retiro: 'Ya estoy en el local',
+            medio_pago: medioPago,
+            total: total,
+            notas: '',
+            items: mostradorCarrito.map(i => ({
+              producto_id: i.id, nombre_item: i.nombre, cantidad: i.cantidad, precio_unitario: i.precio
+            }))
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(`No se pudo registrar la venta: ${data.detail || 'error desconocido'}`);
+          return;
+        }
+        alert(`Venta registrada (#${data.pedido_id}) por $${data.total.toLocaleString('es-AR')}.`);
+        vaciarCarritoMostrador();
+        await cargarEstadoCaja();
+        const res2 = await fetch('/api/productos?solo_disponibles=true');
+        mostradorProductosCache = await res2.json();
+        renderMostradorProductos();
+      } catch (e) {
+        alert('Error de conexión al registrar la venta.');
+      }
+    }
+
+    // ===== MESAS (QR para pedir y, más adelante, pagar) =====
+    async function loadMesasView() {
+      try {
+        const res = await adminFetch('/api/mesas');
+        const mesas = await res.json();
+        renderMesas(mesas);
+        lucide.createIcons();
+      } catch (e) { console.error('Error al cargar mesas:', e); }
+    }
+
+    function urlMesa(mesa) {
+      return `${window.location.origin}/mesa/${encodeURIComponent(mesa.numero)}?token=${encodeURIComponent(mesa.token)}`;
+    }
+
+    function renderMesas(mesas) {
+      const grid = document.getElementById('mesasGrid');
+      if (!mesas.length) {
+        grid.innerHTML = '<p class="text-xs text-gray-400 col-span-full">Todavía no creaste ninguna mesa.</p>';
+        return;
+      }
+      grid.innerHTML = mesas.map(m => `
+        <div class="bg-white p-4 rounded-2xl border ${m.activa ? 'border-brand-pinkMuted/70' : 'border-gray-200 opacity-60'} shadow-xs flex flex-col items-center gap-3">
+          <div class="w-full flex items-center justify-between">
+            <h4 class="font-serif font-bold text-sm text-brand-greenDark">Mesa ${escapeHtml(m.numero)}</h4>
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${m.activa ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-500'}">${m.activa ? 'Activa' : 'Desactivada'}</span>
+          </div>
+          <canvas id="qrMesa-${m.id}" class="rounded-lg border border-brand-pinkMuted"></canvas>
+          <p class="text-[10px] text-gray-400 break-all text-center px-2">${escapeHtml(urlMesa(m))}</p>
+          <div class="grid grid-cols-2 gap-2 w-full text-[11px] font-bold">
+            <button onclick="regenerarQrMesa(${m.id})" class="py-2 rounded-xl bg-brand-pinkLight text-brand-pinkDark hover:bg-brand-pinkMuted transition-all">Regenerar QR</button>
+            <button onclick="toggleMesaActiva(${m.id}, ${m.activa ? 0 : 1})" class="py-2 rounded-xl ${m.activa ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'} transition-all">${m.activa ? 'Desactivar' : 'Activar'}</button>
+            <button onclick="eliminarMesa(${m.id})" class="col-span-2 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition-all">Eliminar</button>
+          </div>
+        </div>
+      `).join('');
+
+      // El <canvas> recién existe en el DOM después de inyectar el HTML de
+      // arriba, así que el QR se dibuja en una segunda pasada.
+      mesas.forEach(m => {
+        const canvas = document.getElementById(`qrMesa-${m.id}`);
+        if (canvas && window.QRCode) {
+          QRCode.toCanvas(canvas, urlMesa(m), { width: 160, margin: 1 }, (err) => {
+            if (err) console.error('Error generando QR de mesa:', err);
+          });
+        }
+      });
+    }
+
+    async function crearMesa(e) {
+      e.preventDefault();
+      const input = document.getElementById('nuevaMesaNumero');
+      const numero = input.value.trim();
+      if (!numero) return;
+      try {
+        const res = await adminFetch('/api/mesas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ numero })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'No se pudo crear la mesa.');
+          return;
+        }
+        input.value = '';
+        await loadMesasView();
+      } catch (e) { alert('Error de conexión al crear la mesa.'); }
+    }
+
+    async function regenerarQrMesa(mesaId) {
+      if (!confirm('Esto invalida el QR impreso actual de esa mesa (el papel viejo deja de funcionar). ¿Regenerar?')) return;
+      try {
+        const res = await adminFetch(`/api/mesas/${mesaId}/regenerar-qr`, { method: 'POST' });
+        if (!res.ok) { alert('No se pudo regenerar el QR.'); return; }
+        await loadMesasView();
+      } catch (e) { alert('Error de conexión al regenerar el QR.'); }
+    }
+
+    async function toggleMesaActiva(mesaId, nuevoEstado) {
+      try {
+        const res = await adminFetch(`/api/mesas/${mesaId}/activa?activa=${nuevoEstado}`, { method: 'PATCH' });
+        if (!res.ok) { alert('No se pudo actualizar la mesa.'); return; }
+        await loadMesasView();
+      } catch (e) { alert('Error de conexión al actualizar la mesa.'); }
+    }
+
+    async function eliminarMesa(mesaId) {
+      if (!confirm('¿Eliminar esta mesa? Los pedidos ya hechos quedan igual en el historial, solo se borra la mesa.')) return;
+      try {
+        const res = await adminFetch(`/api/mesas/${mesaId}`, { method: 'DELETE' });
+        if (!res.ok) { alert('No se pudo eliminar la mesa.'); return; }
+        await loadMesasView();
+      } catch (e) { alert('Error de conexión al eliminar la mesa.'); }
     }
 
     function handleCatSelectChange() {
@@ -650,6 +1113,11 @@
       reader.readAsDataURL(file);
     }
 
+    function toggleStockFields() {
+      const checked = document.getElementById('prodControlaStock').checked;
+      document.getElementById('prodStockFields').classList.toggle('hidden', !checked);
+    }
+
     function openProductModal(prod = null) {
       document.getElementById('productModal').classList.remove('hidden');
       document.getElementById('imagePreviewContainer').classList.add('hidden');
@@ -665,6 +1133,10 @@
         document.getElementById('prodBadge').value = prod.badge || '';
         document.getElementById('prodDesc').value = prod.descripcion || '';
         document.getElementById('prodImageBase64').value = prod.imagen_url || '';
+        document.getElementById('prodControlaStock').checked = !!prod.controla_stock;
+        document.getElementById('prodStockActual').value = prod.stock_actual || 0;
+        document.getElementById('prodStockMinimo').value = prod.stock_minimo || 5;
+        toggleStockFields();
         if (prod.imagen_url) {
           document.getElementById('imagePreview').src = prod.imagen_url;
           document.getElementById('imagePreviewContainer').classList.remove('hidden');
@@ -676,6 +1148,8 @@
         document.getElementById('prodId').value = 'prod_' + Date.now().toString().slice(-6) + Math.floor(Math.random()*1000).toString();
         document.getElementById('productForm').reset();
         document.getElementById('prodImageBase64').value = '';
+        document.getElementById('prodControlaStock').checked = false;
+        toggleStockFields();
       }
       lucide.createIcons();
     }
@@ -706,6 +1180,7 @@
 
       const imagenUrl = document.getElementById('prodImageBase64').value || 'https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?auto=format&fit=crop&w=800&q=80';
 
+      const controlaStock = document.getElementById('prodControlaStock').checked;
       const data = {
         id: document.getElementById('prodId').value.trim(),
         nombre: document.getElementById('prodName').value.trim(),
@@ -713,8 +1188,18 @@
         precio: parseInt(document.getElementById('prodPrice').value),
         badge: document.getElementById('prodBadge').value.trim() || 'Especialidad',
         descripcion: document.getElementById('prodDesc').value.trim(),
-        imagen_url: imagenUrl
+        imagen_url: imagenUrl,
+        controla_stock: controlaStock ? 1 : 0,
+        stock_minimo: controlaStock ? (parseInt(document.getElementById('prodStockMinimo').value) || 5) : 5
       };
+      // El stock_actual solo se manda al CREAR el producto (stock inicial). Al
+      // editar uno existente no se incluye acá, para no pisar con un valor
+      // viejo el stock real si cambió por ventas mientras el modal estaba
+      // abierto — para ajustar stock de un producto ya creado se usan los
+      // botones +/-/+10 de la tarjeta, que suman/restan en vez de reemplazar.
+      if (!editId) {
+        data.stock_actual = controlaStock ? (parseInt(document.getElementById('prodStockActual').value) || 0) : 0;
+      }
 
       if (editId) {
         await adminFetch(`/api/productos/${editId}`, {

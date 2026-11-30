@@ -34,6 +34,14 @@ class ProductoBase(BaseModel):
     # el propio formulario del panel admin) entra bien holgada acá.
     imagen_url: Optional[str] = Field(default="", max_length=3_500_000)
     disponible: Optional[int] = 1
+    # Stock real: por defecto apagado (controla_stock=0), el producto sigue
+    # funcionando como siempre con el interruptor manual "disponible". Un
+    # negocio puede prenderlo solo en los productos que quiera contar de
+    # verdad (ej. alfajores de una tanda limitada), dejando el resto
+    # (café, bebidas preparadas) sin la carga de llevar un conteo.
+    controla_stock: Optional[int] = 0
+    stock_actual: Optional[int] = 0
+    stock_minimo: Optional[int] = 5
 
 class ProductoCreate(ProductoBase):
     pass
@@ -46,9 +54,16 @@ class ProductoUpdate(BaseModel):
     descripcion: Optional[str] = None
     imagen_url: Optional[str] = Field(default=None, max_length=3_500_000)
     disponible: Optional[int] = None
+    controla_stock: Optional[int] = None
+    stock_actual: Optional[int] = None
+    stock_minimo: Optional[int] = None
 
 class CambiarStockSchema(BaseModel):
     disponible: int = Field(..., ge=0, le=1)
+
+class AjustarStockActualSchema(BaseModel):
+    cantidad: int
+    modo: str = Field(default="sumar", pattern="^(sumar|fijar)$")
 
 # --- 3. USUARIOS (CLIENTES) ---
 class UsuarioRegistro(BaseModel):
@@ -77,6 +92,11 @@ class PedidoCreateSchema(BaseModel):
     notas: Optional[str] = ""
     aplica_cupon: Optional[bool] = False
     items: List[ItemPedidoInput]
+    # Si el pedido vino de un QR de mesa, acá llega el id de esa mesa (el
+    # cliente ya la validó contra su token en /api/mesas/validar antes de
+    # poder pedir). El precio y el total se siguen recalculando server-side
+    # como siempre, esto solo ata el pedido a la mesa correcta.
+    mesa_id: Optional[int] = None
 
 # --- 5. OPINIONES ---
 class OpinionCreateSchema(BaseModel):
@@ -99,3 +119,11 @@ class PromoCreateSchema(BaseModel):
     descripcion: str
     descuento_texto: Optional[str] = "Promo Especial"
     activa: Optional[int] = 1
+
+# --- 7. CIERRE DE CAJA ---
+class CerrarCajaSchema(BaseModel):
+    notas: Optional[str] = ""
+
+# --- 8. MESAS (QR por mesa: pedir y, más adelante, pagar) ---
+class MesaCreateSchema(BaseModel):
+    numero: str = Field(..., min_length=1, max_length=20)

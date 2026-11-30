@@ -9,9 +9,10 @@ from app.database import crear_tablas, get_db, respaldar_base
 from app.seed import sembrar_si_vacio
 from app.schemas import (
     EmpleadoLoginSchema, EmpleadoCreateSchema, EmpleadoPermisosUpdate,
-    ProductoCreate, ProductoUpdate, CambiarStockSchema,
+    ProductoCreate, ProductoUpdate, CambiarStockSchema, AjustarStockActualSchema,
     PedidoCreateSchema, UsuarioRegistro, UsuarioLogin,
-    OpinionCreateSchema, OpinionRespuestaSchema, OpinionToggleSchema, PromoCreateSchema
+    OpinionCreateSchema, OpinionRespuestaSchema, OpinionToggleSchema, PromoCreateSchema,
+    CerrarCajaSchema, MesaCreateSchema
 )
 from app import crud
 from app.rate_limit import limitar
@@ -96,6 +97,15 @@ def ver_panel_privado():
     with open(ruta, "r", encoding="utf-8") as f:
         return f.read()
 
+# 3. MENÚ ABIERTO DESDE EL QR DE UNA MESA — misma página que el menú público;
+# el propio JS de index.html lee ?numero y ?token de la URL y llama a
+# /api/mesas/validar antes de permitir pedir.
+@app.get("/mesa/{numero}", response_class=HTMLResponse)
+def ver_menu_mesa(numero: str):
+    ruta = os.path.join(TEMPLATES_DIR, "index.html")
+    with open(ruta, "r", encoding="utf-8") as f:
+        return f.read()
+
 # --- ENDPOINTS DE AUTENTICACIÓN Y ROLES (RBAC) ---
 @app.post("/api/auth/login")
 def login_empleado(creds: EmpleadoLoginSchema, request: Request):
@@ -161,6 +171,17 @@ def borrar_producto(producto_id: str):
 def cambiar_stock(producto_id: str, payload: CambiarStockSchema):
     return crud.actualizar_stock_producto(producto_id, payload.disponible)
 
+@app.patch("/api/productos/{producto_id}/stock-actual", dependencies=[Depends(obtener_empleado_actual)])
+def ajustar_stock_actual(producto_id: str, payload: AjustarStockActualSchema):
+    prod = crud.ajustar_stock_actual(producto_id, payload.cantidad, payload.modo)
+    if not prod:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return prod
+
+@app.get("/api/admin/stock-bajo", dependencies=[Depends(obtener_empleado_actual)])
+def stock_bajo():
+    return crud.listar_stock_bajo()
+
 # --- PEDIDOS & COMANDAS ---
 @app.post("/api/pedidos", status_code=status.HTTP_201_CREATED)
 def crear_pedido(pedido: PedidoCreateSchema, request: Request):
@@ -173,6 +194,71 @@ def crear_pedido(pedido: PedidoCreateSchema, request: Request):
 @app.get("/api/admin/metrics", dependencies=[Depends(obtener_empleado_actual)])
 def obtener_metricas():
     return crud.obtener_metricas_dashboard()
+
+# --- CIERRE DE CAJA ---
+@app.post("/api/caja/abrir")
+def abrir_caja_endpoint(empleado: dict = Depends(obtener_empleado_actual)):
+    caja = crud.abrir_caja(empleado["id"])
+    if not caja:
+        raise HTTPException(status_code=400, detail="Ya hay una caja abierta. Cerrala antes de abrir otra.")
+    return caja
+
+@app.post("/api/caja/cerrar")
+def cerrar_caja_endpoint(payload: CerrarCajaSchema, empleado: dict = Depends(obtener_empleado_actual)):
+    caja = crud.cerrar_caja(empleado["id"], payload.notas)
+    if not caja:
+        raise HTTPException(status_code=400, detail="No hay ninguna caja abierta para cerrar.")
+    return caja
+
+@app.get("/api/caja/actual", dependencies=[Depends(obtener_empleado_actual)])
+def caja_actual_endpoint():
+    caja = crud.estado_caja_actual()
+    if not caja:
+        return {"abierta": False}
+    caja["abierta"] = True
+    return caja
+
+@app.get("/api/caja/historial", dependencies=[Depends(obtener_empleado_actual)])
+def historial_caja_endpoint():
+    return crud.listar_cierres_caja()
+
+# --- MESAS (QR por mesa) ---
+@app.post("/api/mesas", status_code=status.HTTP_201_CREATED, dependencies=[Depends(obtener_empleado_actual)])
+def crear_mesa_endpoint(payload: MesaCreateSchema):
+    mesa = crud.crear_mesa(payload.numero)
+    if not mesa:
+        raise HTTPException(status_code=400, detail="Ya existe una mesa con ese número.")
+    return mesa
+
+@app.get("/api/mesas", dependencies=[Depends(obtener_empleado_actual)])
+def listar_mesas_endpoint():
+    return crud.listar_mesas()
+
+@app.delete("/api/mesas/{mesa_id}", dependencies=[Depends(obtener_empleado_actual)])
+def eliminar_mesa_endpoint(mesa_id: int):
+    return crud.eliminar_mesa(mesa_id)
+
+@app.post("/api/mesas/{mesa_id}/regenerar-qr", dependencies=[Depends(obtener_empleado_actual)])
+def regenerar_qr_mesa_endpoint(mesa_id: int):
+    mesa = crud.regenerar_token_mesa(mesa_id)
+    if not mesa:
+        raise HTTPException(status_code=404, detail="Mesa no encontrada")
+    return mesa
+
+@app.patch("/api/mesas/{mesa_id}/activa", dependencies=[Depends(obtener_empleado_actual)])
+def toggle_mesa_endpoint(mesa_id: int, activa: int):
+    return crud.toggle_mesa(mesa_id, activa)
+
+# Pública: la abre el propio navegador del cliente al escanear el QR, antes
+# de poder pedir. Rate-limiteada igual que el resto de los endpoints públicos
+# (el token tiene 128 bits de entropía, pero no cuesta nada tener las dos capas).
+@app.get("/api/mesas/validar")
+def validar_mesa_endpoint(numero: str, token: str, request: Request):
+    limitar(request, "validar_mesa", max_intentos=30, ventana_segundos=60)
+    mesa = crud.validar_mesa_token(numero, token)
+    if not mesa:
+        raise HTTPException(status_code=404, detail="QR de mesa inválido o mesa deshabilitada.")
+    return mesa
 
 # --- USUARIOS (CLIENTES) ---
 @app.post("/api/usuarios/registro", status_code=status.HTTP_201_CREATED)

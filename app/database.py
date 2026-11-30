@@ -42,6 +42,13 @@ def migrar_columnas_faltantes(conn):
             "fecha_confirmado": "TIMESTAMP",
             "fecha_entregado": "TIMESTAMP",
             "cupon_aplicado": "INTEGER DEFAULT 0",
+            "cierre_id": "INTEGER",
+            "mesa_id": "INTEGER",
+        },
+        "productos": {
+            "controla_stock": "INTEGER DEFAULT 0",
+            "stock_actual": "INTEGER DEFAULT 0",
+            "stock_minimo": "INTEGER DEFAULT 5",
         },
     }
     for tabla, columnas in columnas_esperadas.items():
@@ -180,6 +187,36 @@ def crear_tablas():
         rol TEXT NOT NULL,
         creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (empleado_id) REFERENCES empleados(id) ON DELETE CASCADE
+    );
+    """)
+
+    # 9. CIERRES DE CAJA (un registro por turno/día, no solo el acumulado en vivo)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS cierres_caja (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        fecha_apertura TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        fecha_cierre TIMESTAMP,
+        estado TEXT DEFAULT 'abierto', -- 'abierto' | 'cerrado'
+        empleado_apertura_id INTEGER,
+        empleado_cierre_id INTEGER,
+        total_pedidos INTEGER,
+        total_ingresos INTEGER,
+        por_medio_pago TEXT, -- JSON: {"Efectivo": 1000, "Mercado Pago": 500, ...}
+        notas TEXT,
+        FOREIGN KEY (empleado_apertura_id) REFERENCES empleados(id) ON DELETE SET NULL,
+        FOREIGN KEY (empleado_cierre_id) REFERENCES empleados(id) ON DELETE SET NULL
+    );
+    """)
+
+    # 10. MESAS (QR por mesa: el token es el secreto que va en la URL del QR,
+    # así nadie puede "ser" la mesa 5 sin haber escaneado el papel físico)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS mesas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        numero TEXT UNIQUE NOT NULL,
+        token TEXT UNIQUE NOT NULL,
+        activa INTEGER DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
     """)
 

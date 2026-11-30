@@ -407,6 +407,34 @@ def registrar_comanda(pedido: PedidoCreateSchema):
     conn.close()
     return {"status": "ok", "pedido_id": pedido_id, "total": total_real}
 
+# --- COBROS QR (MERCADO PAGO) ---
+def obtener_pedido_para_cobro(pedido_id: int):
+    conn = get_db()
+    fila = conn.execute(
+        "SELECT id, total, mesa_id, mp_order_id, mp_estado FROM pedidos WHERE id = ?",
+        (pedido_id,)
+    ).fetchone()
+    conn.close()
+    return dict(fila) if fila else None
+
+def guardar_orden_mp(pedido_id: int, order_id: str, estado: str):
+    conn = get_db()
+    conn.execute(
+        "UPDATE pedidos SET mp_order_id = ?, mp_estado = ? WHERE id = ?",
+        (order_id, estado, pedido_id)
+    )
+    conn.commit()
+    conn.close()
+
+def actualizar_estado_mp(pedido_id: int, estado: str):
+    conn = get_db()
+    conn.execute(
+        "UPDATE pedidos SET mp_estado = ? WHERE id = ?",
+        (estado, pedido_id)
+    )
+    conn.commit()
+    conn.close()
+
 # --- OPINIONES CON ANTI-SPAM Y RESPUESTAS OFICIALES ---
 def listar_opiniones(solo_aprobadas: bool = True):
     conn = get_db()

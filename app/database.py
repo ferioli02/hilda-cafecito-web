@@ -44,6 +44,8 @@ def migrar_columnas_faltantes(conn):
             "cupon_aplicado": "INTEGER DEFAULT 0",
             "cierre_id": "INTEGER",
             "mesa_id": "INTEGER",
+            "mp_order_id": "TEXT",
+            "mp_estado": "TEXT",
         },
         "productos": {
             "controla_stock": "INTEGER DEFAULT 0",
@@ -130,6 +132,8 @@ def crear_tablas():
         total INTEGER NOT NULL,
         notas TEXT,
         estado TEXT DEFAULT 'pendiente',
+        mp_order_id TEXT,
+        mp_estado TEXT,
         fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
     );

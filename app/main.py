@@ -14,7 +14,7 @@ from app.schemas import (
     OpinionCreateSchema, OpinionRespuestaSchema, OpinionToggleSchema, PromoCreateSchema,
     CerrarCajaSchema, MesaCreateSchema
 )
-from app import crud
+from app import crud, mp_qr
 from app.rate_limit import limitar
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -190,6 +190,79 @@ def crear_pedido(pedido: PedidoCreateSchema, request: Request):
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message"))
     return res
+
+# --- COBROS CON QR DE MERCADO PAGO (MOSTRADOR) ---
+MP_MSG_NO_CONFIGURADO = "Mercado Pago no está configurado: falta MP_ACCESS_TOKEN en el archivo .env"
+
+@app.post("/api/pedidos/{pedido_id}/cobro-qr", dependencies=[Depends(obtener_empleado_actual)])
+def iniciar_cobro_qr(pedido_id: int):
+    pedido = crud.obtener_pedido_para_cobro(pedido_id)
+    if not pedido:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    if pedido["mp_estado"] == "processed":
+        raise HTTPException(status_code=409, detail="El pedido ya está pagado")
+
+    # El monto sale siempre del pedido guardado en la base, nunca del navegador.
+    pos_mostrador = os.environ.get("MP_POS_MOSTRADOR", "HILDAMOSTRADOR")
+    try:
+        orden = mp_qr.crear_orden_qr(
+            external_pos_id=pos_mostrador,
+            modo="hybrid",
+            monto=pedido["total"],
+            referencia=f"pedido-{pedido['id']}",
+        )
+    except mp_qr.MercadoPagoNoConfigurado:
+        raise HTTPException(status_code=503, detail=MP_MSG_NO_CONFIGURADO)
+    except mp_qr.MercadoPagoError as err:
+        raise HTTPException(status_code=502, detail=err.detalle)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+    crud.guardar_orden_mp(pedido["id"], orden["order_id"], orden["estado"])
+    return {
+        "order_id": orden["order_id"],
+        "estado": orden["estado"],
+        "qr_data": orden["qr_data"],
+    }
+
+@app.get("/api/pedidos/{pedido_id}/cobro-qr", dependencies=[Depends(obtener_empleado_actual)])
+def consultar_cobro_qr(pedido_id: int):
+    pedido = crud.obtener_pedido_para_cobro(pedido_id)
+    if not pedido or not pedido["mp_order_id"]:
+        raise HTTPException(status_code=404, detail="El pedido no tiene una orden de cobro QR")
+
+    try:
+        orden = mp_qr.obtener_orden(pedido["mp_order_id"])
+    except mp_qr.MercadoPagoNoConfigurado:
+        raise HTTPException(status_code=503, detail=MP_MSG_NO_CONFIGURADO)
+    except mp_qr.MercadoPagoError as err:
+        raise HTTPException(status_code=502, detail=err.detalle)
+
+    crud.actualizar_estado_mp(pedido["id"], orden["estado"])
+    return {
+        "estado": orden["estado"],
+        "detalle_estado": orden["detalle_estado"],
+    }
+
+@app.post("/api/pedidos/{pedido_id}/cobro-qr/cancelar", dependencies=[Depends(obtener_empleado_actual)])
+def cancelar_cobro_qr(pedido_id: int):
+    pedido = crud.obtener_pedido_para_cobro(pedido_id)
+    if not pedido or not pedido["mp_order_id"]:
+        raise HTTPException(status_code=404, detail="El pedido no tiene una orden de cobro QR")
+
+    try:
+        orden = mp_qr.cancelar_orden(pedido["mp_order_id"])
+    except mp_qr.MercadoPagoNoConfigurado:
+        raise HTTPException(status_code=503, detail=MP_MSG_NO_CONFIGURADO)
+    except mp_qr.MercadoPagoError as err:
+        raise HTTPException(status_code=502, detail=err.detalle)
+
+    crud.actualizar_estado_mp(pedido["id"], orden["estado"])
+    return {
+        "order_id": orden["order_id"],
+        "estado": orden["estado"],
+        "detalle_estado": orden["detalle_estado"],
+    }
 
 @app.get("/api/admin/metrics", dependencies=[Depends(obtener_empleado_actual)])
 def obtener_metricas():

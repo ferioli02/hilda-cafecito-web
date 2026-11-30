@@ -69,4 +69,13 @@ En la tabla `pedidos`, dos columnas nuevas: `mp_order_id TEXT` y `mp_estado TEXT
 
 ## Resultado
 
-(Lo completa la IA al terminar.)
+- **Archivos modificados/creados:** `app/mp_qr.py` (nuevo), `app/database.py`, `app/crud.py`, `app/main.py`.
+- **Qué se hizo:**
+  - Se implementó el cliente de Orders API QR de Mercado Pago en `app/mp_qr.py` usando solo la librería estándar, con carga automática de `.env` (`setdefault`), manejo seguro de errores (`MercadoPagoNoConfigurado` y `MercadoPagoError` sin exponer el token), `X-Idempotency-Key` por POST y funciones `crear_orden_qr`, `obtener_orden` y `cancelar_orden`.
+  - Se agregaron las columnas `mp_order_id` y `mp_estado` en `pedidos` tanto en `crear_tablas()` como en `migrar_columnas_faltantes()` en `app/database.py`.
+  - Se agregaron `obtener_pedido_para_cobro`, `guardar_orden_mp` y `actualizar_estado_mp` en `app/crud.py` con consultas SQL parametrizadas.
+  - Se expusieron los tres endpoints autenticados en `app/main.py` (`POST /api/pedidos/{pedido_id}/cobro-qr`, `GET /api/pedidos/{pedido_id}/cobro-qr` y `POST /api/pedidos/{pedido_id}/cobro-qr/cancelar`), tomando siempre el `total` desde la base y traduciendo errores a 404, 409, 502 y 503 según la ficha.
+- **Cómo se probó:**
+  - Se ejecutó `python -c "import app.main"` desde la raíz del repo sin errores y se verificó la carga de la app con `uvicorn.Config('app.main:app').load()` y el arranque de `uvicorn app.main:app --reload`.
+  - Se corrieron 8 tests unitarios con `unittest` (sobre una base SQLite temporal y mocks de `urllib.request.urlopen`, sin llamar a la API real de Mercado Pago) validando: carga de `.env`, validaciones de `crear_orden_qr`, cuerpo JSON exacto, headers (`Authorization`, `X-Idempotency-Key`, ausencia de `X-Allow-Cancelable-Status`), no filtración del token en errores, migración de columnas faltantes, registro de rutas con `obtener_empleado_actual` y respuestas 200/404/409/502/503 de los tres endpoints.
+  - Se verificó con `git status --short` que solo se tocaron los archivos indicados en la ficha (sin commits ni push).

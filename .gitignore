@@ -2,3 +2,4 @@ venv/
 __pycache__/
 hilda_cafecito.db
 backups/
+.env

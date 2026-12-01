@@ -35,4 +35,13 @@ Al escanear el QR, la app de Mercado Pago muestra "default item" porque la order
 
 ## Resultado
 
-(Lo completa la IA al terminar.)
+Archivos cambiados:
+- `app/crud.py`
+- `app/mp_qr.py`
+- `app/main.py`
+
+Qué hice:
+- Agregué la lectura de los productos guardados del pedido y permití incluir `items` y `description` opcionales en la order QR.
+- Envié un item por producto cuando el subtotal coincide con el total; si difiere, envío un item resumen por el total del pedido.
+- La descripción contiene solo el nombre del comercio y el número de pedido, limitada a 150 caracteres.
+- Probé `python -c "import app.main"` y verifiqué el body con `_llamar` simulado; no hice una llamada real a Mercado Pago.

@@ -32,4 +32,12 @@ La caja del mostrador (`HILDAMOSTRADOR`, modo `hybrid`) admite una sola order ac
 
 ## Resultado
 
-(Lo completa la IA al terminar.)
+Archivos cambiados:
+- `app/crud.py`
+- `app/main.py`
+
+Qué hice:
+- Agregué la consulta de pedidos que tienen una order QR en estado `created`.
+- Antes de crear una order, consulto las pendientes: registro las pagadas, cancelo las que siguen activas y actualizo los demás estados.
+- Los errores al consultar o cancelar una order se registran en el log y no interrumpen la reconciliación; después vuelvo a revisar si el pedido solicitado ya se pagó.
+- Probé `python -c "import app.main"`; las pruebas funcionales quedan para la auditoría indicada en la ficha.

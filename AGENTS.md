@@ -5,6 +5,7 @@ Este archivo lo leen todas las IAs que trabajan en el repo (Antigravity/Gemini, 
 ## Cómo trabajamos
 
 - Claude (desde la app de Claude) diseña y revisa. Las tareas están en `tareas/Txx-*.md`.
+- Antes de empezar, mirá el campo **"Asignada a"** de la ficha. Si no sos vos, no la hagas: avisale a Lucio que esa ficha es para otra IA.
 - Hacé **solo** lo que pide la ficha de la tarea. No toques archivos que la ficha no nombra: si creés que hace falta, anotalo en el Resultado en vez de hacerlo.
 - Al terminar, completá la sección `## Resultado` al final de la ficha con: archivos que cambiaste, qué hiciste (3 a 5 líneas) y cómo lo probaste.
 - No hagas commits ni push. Git lo maneja Lucio.

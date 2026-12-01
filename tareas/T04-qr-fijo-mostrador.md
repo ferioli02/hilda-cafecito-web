@@ -28,4 +28,13 @@ Que no haya que girar la notebook para cobrar. La caja `HILDAMOSTRADOR` ya tiene
 
 ## Resultado
 
-(Lo completa la IA al terminar.)
+Archivos cambiados:
+- `app/mp_qr.py`
+- `app/main.py`
+- `templates/admin.html`
+
+Qué hice:
+- Añadí la consulta de solo lectura del QR fijo de la caja y el endpoint autenticado para el mostrador.
+- Agregué en la vista Mostrador un botón y una ventana con el QR, el PDF y la imagen de plantilla; los enlaces se aceptan solo con HTTPS.
+- Actualicé el texto del cobro para indicar que el QR en pantalla es una alternativa al QR impreso.
+- Probé `python -c "import app.main"` y casos simulados de extracción por `data`/`results` y de caja ausente; no hice una llamada real a Mercado Pago.

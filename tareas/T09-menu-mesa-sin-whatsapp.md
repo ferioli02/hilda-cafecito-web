@@ -1,6 +1,6 @@
 # T09: Menú de mesa sin WhatsApp
 
-**Asignada a:** Copilot (modo agente en VS Code)
+**Asignada a:** Claude (subagente), porque Lucio no está y Claude no puede escribir en la terminal ni en VS Code
 **Antes de empezar:** leé `AGENTS.md`. Hacela después de la T08.
 
 ## Problema
@@ -29,4 +29,11 @@ Todo esto aplica **solo cuando hay mesa** (`mesaActual` distinto de `null`). El 
 
 ## Resultado
 
-(Lo completa la IA al terminar.)
+**Archivos cambiados:** `templates/index.html` (solo ese).
+
+**Qué hice:**
+- Le puse ids al cartel Take-Away, al botón de envío (con su ícono y su texto) y agregué un modal de confirmación con el mismo estilo que los demás.
+- En `aplicarContextoMesa()` (que corre después de validar la mesa) el botón pasa a "Enviar pedido a la cocina", sin ícono ni verde de WhatsApp, y se oculta el cartel Take-Away.
+- En `sendOrderWhatsApp()`, después del POST exitoso y si `mesaActual` no es null (se chequea al hacer clic), se vacía el carrito, se cierra el modal del carrito y se muestra "¡Pedido #X recibido!", la Mesa N, el total que devolvió el servidor y el texto del pago en caja; no se abre WhatsApp. Si el POST falla, queda el alert de siempre y el carrito intacto. Sin mesa el flujo no cambió.
+
+**Cómo lo probé:** `node --check` de los bloques `<script>` y `test_t09.py` (Playwright contra uvicorn en el puerto 8742): mesa válida, take-away en `/` y token inválido. Los 22 chequeos pasan y no hay errores de página.

@@ -98,6 +98,12 @@ class PedidoCreateSchema(BaseModel):
     # como siempre, esto solo ata el pedido a la mesa correcta.
     mesa_id: Optional[int] = None
 
+class PedidoEstadoUpdateSchema(BaseModel):
+    estado: str = Field(
+        ...,
+        pattern="^(pendiente|en_preparacion|listo|entregado|cancelado)$",
+    )
+
 # --- 5. OPINIONES ---
 class OpinionCreateSchema(BaseModel):
     usuario_id: Optional[int] = None

@@ -11,7 +11,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -84,6 +84,11 @@
         </div>
 
         <nav class="space-y-2">
+          <button onclick="switchTab('pedidos')" id="tabBtn-pedidos" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all text-white/80 hover:bg-white/10">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span>Pedidos</span>
+            <span id="pedidosBadge" class="hidden ml-auto min-w-5 text-center px-1.5 py-0.5 rounded-full bg-brand-pinkAccent text-white text-[10px] font-black">0</span>
+          </button>
           <button onclick="switchTab('dashboard')" id="tabBtn-dashboard" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all bg-white/20 text-white shadow-xs">
             <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
             <span>Dashboard & Métricas</span>
@@ -142,6 +147,32 @@
           <span>Actualizar</span>
         </button>
       </header>
+
+      <!-- 0. PEDIDOS (comandera) -->
+      <section id="view-pedidos" class="hidden space-y-6">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <p class="text-xs text-brand-greenAccent font-medium">Pedidos de hoy (mesas y take-away). Se actualiza solo cada 5 segundos.</p>
+          <button id="btnActivarAvisos" onclick="activarAvisos()" class="px-3.5 py-2 rounded-xl bg-brand-greenDark hover:bg-brand-greenAccent text-white text-xs font-bold transition-all">Activar avisos</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-brand-pinkDark mb-3">Recibidos <span id="pedidosCuenta-pendiente" class="text-gray-400"></span></h3>
+            <div id="pedidosCol-pendiente" class="space-y-3"></div>
+          </div>
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-3">En preparación <span id="pedidosCuenta-en_preparacion" class="text-gray-400"></span></h3>
+            <div id="pedidosCol-en_preparacion" class="space-y-3"></div>
+          </div>
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-3">Listos <span id="pedidosCuenta-listo" class="text-gray-400"></span></h3>
+            <div id="pedidosCol-listo" class="space-y-3"></div>
+          </div>
+        </div>
+        <details class="bg-white rounded-2xl border border-brand-pinkMuted/70 p-4">
+          <summary class="text-xs font-bold text-brand-greenDark cursor-pointer">Entregados y cancelados de hoy <span id="pedidosCuenta-cerrados" class="text-gray-400"></span></summary>
+          <div id="pedidosCerrados" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4"></div>
+        </details>
+      </section>
 
       <!-- 1. DASHBOARD -->
       <section id="view-dashboard" class="space-y-6">
@@ -263,6 +294,9 @@
                 <button onclick="confirmarVentaMostrador()" class="w-full bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-2.5 rounded-xl text-xs transition-all">
                   Confirmar Venta
                 </button>
+                <button onclick="abrirQrFijoMostrador()" class="w-full bg-brand-greenLight hover:bg-brand-greenMuted text-brand-greenDark font-bold py-2.5 rounded-xl text-xs transition-all">
+                  QR fijo para imprimir
+                </button>
                 <button onclick="vaciarCarritoMostrador()" class="w-full text-center text-[11px] text-rose-500 hover:text-rose-700 font-semibold">Vaciar carrito</button>
               </div>
             </div>
@@ -291,6 +325,9 @@
 
       <!-- 2b. MESAS (QR para pedir y, más adelante, pagar) -->
       <section id="view-mesas" class="hidden space-y-6">
+        <div id="mesasAvisoUrl" class="hidden bg-amber-50 border border-amber-300 text-amber-800 text-xs font-bold p-4 rounded-2xl">
+          Estos QR apuntan a esta compu y no van a abrir desde el celular de un cliente. No los imprimas hasta configurar APP_URL con la dirección pública.
+        </div>
         <div class="bg-white p-5 rounded-3xl border border-brand-pinkMuted/70 shadow-xs">
           <p class="text-xs text-brand-greenAccent font-medium mb-4">
             Cada mesa tiene su propio código QR. El cliente lo escanea, entra al menú ya identificado con esa mesa, y pide desde ahí.
@@ -552,6 +589,21 @@
     </div>
   </div>
 
+  <!-- MODAL: QR fijo del mostrador -->
+  <div id="qrFijoMostradorModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative text-center">
+      <button onclick="cerrarQrFijoMostrador()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark hover:bg-brand-pinkMuted" aria-label="Cerrar">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <h3 class="font-serif font-bold text-xl text-brand-greenDark pr-8">QR fijo para imprimir</h3>
+      <img id="qrFijoMostradorImagen" alt="QR fijo de Mercado Pago del mostrador" class="mx-auto my-4 max-h-72 max-w-full rounded-xl border border-brand-pinkMuted bg-white">
+      <div class="flex flex-col gap-2 text-xs font-bold">
+        <a id="qrFijoMostradorPdf" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-brand-greenDark text-white py-2.5 px-4 hover:bg-brand-greenAccent">Plantilla para imprimir (PDF)</a>
+        <a id="qrFijoMostradorPlantillaImagen" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-brand-greenLight text-brand-greenDark py-2.5 px-4 hover:bg-brand-greenMuted">Imagen de la plantilla</a>
+      </div>
+    </div>
+  </div>
+
   <script>
     let currentTab = 'dashboard';
     let chartProductsInstance = null;
@@ -561,6 +613,15 @@
     let cobroQrPedidoId = null;
     let cobroQrApprovalTimeoutId = null;
     let cobroQrEstadoFinal = false;
+    // Dirección pública para los QR de mesas: se pide una sola vez (undefined = todavía no se pidió).
+    let appUrlPublica;
+
+    // Pedidos: un único intervalo de consulta, que vive mientras haya sesión.
+    let pedidosIntervalId = null;
+    let pedidosConsultando = false;
+    let pedidosUltimoIdVisto = null; // null = primera carga: se guarda el id pero no se avisa
+    let pedidosActuales = [];
+    let audioCtx = null;
 
     // Escapa texto que viene de clientes (nombre, comentarios, notas) antes de
     // insertarlo con innerHTML, para evitar XSS persistente.
@@ -580,9 +641,11 @@
         document.getElementById('adminLoginScreen').classList.add('hidden');
         document.getElementById('adminPanelLayout').classList.remove('hidden');
         loadCurrentViewData();
+        iniciarPollingPedidos();
       } else {
         document.getElementById('adminLoginScreen').classList.remove('hidden');
         document.getElementById('adminPanelLayout').classList.add('hidden');
+        detenerPollingPedidos();
       }
     }
 
@@ -640,7 +703,7 @@
 
     function switchTab(tab) {
       currentTab = tab;
-      ['dashboard', 'productos', 'caja', 'mesas', 'promos', 'opiniones', 'usuarios', 'equipo'].forEach(t => {
+      ['pedidos', 'dashboard', 'productos', 'caja', 'mesas', 'promos', 'opiniones', 'usuarios', 'equipo'].forEach(t => {
         const viewEl = document.getElementById(`view-${t}`);
         const btnEl = document.getElementById(`tabBtn-${t}`);
         if (viewEl) viewEl.classList.add('hidden');
@@ -654,6 +717,7 @@
       document.getElementById(`tabBtn-${tab}`).classList.add('bg-white/20', 'text-white');
 
       const titles = {
+        pedidos: 'Pedidos de hoy',
         dashboard: 'Dashboard & Métricas',
         productos: 'Catálogo de Productos & Control de Stock (ABM)',
         caja: 'Caja & Venta Mostrador',
@@ -668,6 +732,7 @@
     }
 
     function loadCurrentViewData() {
+      if (currentTab === 'pedidos') cargarPedidos();
       if (currentTab === 'dashboard') loadDashboard();
       if (currentTab === 'productos') loadAdminProducts();
       if (currentTab === 'caja') loadCajaView();
@@ -1030,7 +1095,7 @@
         cobroQrPedidoId = pedidoId;
         cobroQrEstadoFinal = false;
         document.getElementById('cobroQrTitulo').innerText =
-          `Cobrando $${total.toLocaleString('es-AR')}: el cliente escanea el QR del mostrador con la app de Mercado Pago`;
+          `Cobrando $${total.toLocaleString('es-AR')}: el cliente escanea el QR impreso del mostrador. Si no lo tiene a mano, también puede escanear este:`;
         document.getElementById('cobroQrDescripcion').innerText = '';
         document.getElementById('cobroQrEstado').innerText = '';
         document.getElementById('cobroQrEstado').className = 'text-sm font-bold mt-4 min-h-5';
@@ -1137,8 +1202,280 @@
       cobroQrPedidoId = null;
     }
 
+    function urlSeguraQr(url) {
+      try {
+        const direccion = new URL(url);
+        return direccion.protocol === 'https:' ? direccion.href : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function abrirQrFijoMostrador() {
+      try {
+        const res = await adminFetch('/api/mp/qr-mostrador');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.detail || 'No se pudo cargar el QR fijo del mostrador.');
+          return;
+        }
+
+        const imagen = urlSeguraQr(data.image);
+        const pdf = urlSeguraQr(data.template_document);
+        const plantillaImagen = urlSeguraQr(data.template_image);
+        if (!imagen || !pdf || !plantillaImagen) {
+          alert('Mercado Pago no devolvió todas las imágenes y plantillas del QR.');
+          return;
+        }
+
+        document.getElementById('qrFijoMostradorImagen').src = imagen;
+        document.getElementById('qrFijoMostradorPdf').href = pdf;
+        document.getElementById('qrFijoMostradorPlantillaImagen').href = plantillaImagen;
+        document.getElementById('qrFijoMostradorModal').classList.remove('hidden');
+        lucide.createIcons();
+      } catch (e) {
+        alert('Error de conexión al cargar el QR fijo del mostrador.');
+      }
+    }
+
+    function cerrarQrFijoMostrador() {
+      document.getElementById('qrFijoMostradorModal').classList.add('hidden');
+    }
+
+    // ===== PEDIDOS (comandera) =====
+    const ESTADOS_COLUMNA = ['pendiente', 'en_preparacion', 'listo'];
+
+    function iniciarPollingPedidos() {
+      // checkAdminSession se llama varias veces con sesión activa: sin esta guarda se apilarían intervalos.
+      if (pedidosIntervalId) return;
+      cargarPedidos();
+      // Corre en cualquier pestaña a propósito: el aviso tiene que llegar aunque se esté mirando otra vista.
+      pedidosIntervalId = setInterval(cargarPedidos, 5000);
+    }
+
+    function detenerPollingPedidos() {
+      if (pedidosIntervalId) {
+        clearInterval(pedidosIntervalId);
+        pedidosIntervalId = null;
+      }
+      // Al volver a entrar es una "primera carga" otra vez: no hay que avisar pedidos viejos.
+      pedidosUltimoIdVisto = null;
+      pedidosActuales = [];
+      actualizarBadgePedidos();
+    }
+
+    async function cargarPedidos() {
+      // Si una consulta tarda más de 5 segundos no se encima otra.
+      if (pedidosConsultando) return;
+      pedidosConsultando = true;
+      try {
+        const res = await adminFetch('/api/admin/pedidos');
+        if (!res.ok) return;
+        const data = await res.json();
+        // Si se cerró la sesión mientras esperábamos la respuesta, no mostramos nada.
+        if (!sessionStorage.getItem('hilda_admin_token')) return;
+
+        const nuevos = pedidosUltimoIdVisto === null ? [] : data.pedidos.filter(p => p.id > pedidosUltimoIdVisto);
+        if (pedidosUltimoIdVisto === null || data.ultimo_id > pedidosUltimoIdVisto) {
+          pedidosUltimoIdVisto = data.ultimo_id;
+        }
+        pedidosActuales = data.pedidos;
+        actualizarBadgePedidos();
+        if (currentTab === 'pedidos') renderPedidos();
+        if (nuevos.length) avisarPedidosNuevos(nuevos);
+      } catch (e) {
+        console.error('Error al cargar pedidos:', e);
+      } finally {
+        pedidosConsultando = false;
+      }
+    }
+
+    function actualizarBadgePedidos() {
+      const cuantos = pedidosActuales.filter(p => p.estado === 'pendiente').length;
+      const badge = document.getElementById('pedidosBadge');
+      badge.innerText = cuantos;
+      badge.classList.toggle('hidden', cuantos === 0);
+    }
+
+    // --- Avisos (sonido + notificación del navegador) ---
+    function obtenerAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        audioCtx = new Ctx();
+      }
+      return audioCtx;
+    }
+
+    function pitidoPedidoNuevo() {
+      try {
+        const ctx = obtenerAudioCtx();
+        // Sin un clic previo del usuario el navegador deja el audio suspendido: en ese caso no suena y listo.
+        if (!ctx || ctx.state !== 'running') return;
+        [0, 0.25].forEach(demora => {
+          const osc = ctx.createOscillator();
+          const ganancia = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = 880;
+          const inicio = ctx.currentTime + demora;
+          // Rampa de volumen para evitar el "clic" al cortar la onda de golpe.
+          ganancia.gain.setValueAtTime(0.0001, inicio);
+          ganancia.gain.exponentialRampToValueAtTime(0.3, inicio + 0.02);
+          ganancia.gain.exponentialRampToValueAtTime(0.0001, inicio + 0.18);
+          osc.connect(ganancia).connect(ctx.destination);
+          osc.start(inicio);
+          osc.stop(inicio + 0.2);
+        });
+      } catch (e) { console.error('No se pudo reproducir el aviso:', e); }
+    }
+
+    function avisarPedidosNuevos(nuevos) {
+      pitidoPedidoNuevo();
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      // Tope de 3 para que una ráfaga de pedidos no llene la pantalla de notificaciones.
+      nuevos.slice(-3).forEach(p => {
+        const donde = p.mesa_numero ? `Mesa ${p.mesa_numero}` : `Take-away: ${p.cliente_nombre || 'sin nombre'}`;
+        try {
+          new Notification(`Nuevo pedido · ${donde}`, { tag: `pedido-${p.id}` });
+        } catch (e) { /* algunos navegadores móviles exigen service worker; el pitido igual sonó */ }
+      });
+    }
+
+    function actualizarBotonAvisos() {
+      const btn = document.getElementById('btnActivarAvisos');
+      if (!btn) return;
+      const activo = 'Notification' in window && Notification.permission === 'granted';
+      btn.innerText = activo ? 'Avisos activados' : 'Activar avisos';
+    }
+
+    async function activarAvisos() {
+      // Este clic es el gesto que habilita el audio, además de pedir el permiso de notificaciones.
+      try {
+        const ctx = obtenerAudioCtx();
+        if (ctx && ctx.state === 'suspended') await ctx.resume();
+      } catch (e) { console.error('No se pudo habilitar el sonido:', e); }
+      if ('Notification' in window && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch (e) { /* permiso no disponible */ }
+      }
+      actualizarBotonAvisos();
+      pitidoPedidoNuevo(); // pitido de prueba para que se sepa cómo suena
+    }
+
+    // --- Vista ---
+    function horaPedido(fecha) {
+      // La base guarda UTC sin zona ("YYYY-MM-DD HH:MM:SS"): sin la Z el navegador lo leería como hora local.
+      const d = new Date(String(fecha).replace(' ', 'T') + 'Z');
+      if (isNaN(d)) return '';
+      return d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function botonesPedido(p) {
+      const btn = (texto, estado, clases) =>
+        `<button onclick="cambiarEstadoPedido(${p.id}, '${estado}')" class="flex-1 py-2 rounded-xl text-[11px] font-bold transition-all ${clases}">${texto}</button>`;
+      const cancelar = btn('Cancelar', 'cancelado', 'bg-rose-50 text-rose-600 hover:bg-rose-100');
+      if (p.estado === 'pendiente') return btn('Preparar', 'en_preparacion', 'bg-brand-greenDark text-white hover:bg-brand-greenAccent') + cancelar;
+      if (p.estado === 'en_preparacion') return btn('Listo', 'listo', 'bg-brand-greenDark text-white hover:bg-brand-greenAccent') + cancelar;
+      if (p.estado === 'listo') return btn('Entregado', 'entregado', 'bg-brand-greenDark text-white hover:bg-brand-greenAccent');
+      return '';
+    }
+
+    function tarjetaPedido(p) {
+      const donde = p.mesa_numero
+        ? `<p class="text-2xl font-black font-serif text-brand-greenDark leading-tight">Mesa ${escapeHtml(p.mesa_numero)}</p>`
+        : `<p class="text-sm font-black text-brand-greenDark leading-tight">Take-away · retira ${escapeHtml(p.tiempo_retiro)}</p>`;
+      const cliente = (!p.mesa_numero && p.cliente_nombre)
+        ? `<p class="text-xs text-gray-500">${escapeHtml(p.cliente_nombre)}</p>` : '';
+      const pagado = p.mp_estado === 'processed'
+        ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Pagado</span>' : '';
+      const notas = p.notas
+        ? `<p class="text-[11px] bg-amber-50 text-amber-800 rounded-lg px-2 py-1">Nota: ${escapeHtml(p.notas)}</p>` : '';
+      const estadoCerrado = p.estado === 'entregado' || p.estado === 'cancelado'
+        ? `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${p.estado === 'cancelado' ? 'bg-rose-100 text-rose-600' : 'bg-gray-200 text-gray-600'}">${p.estado === 'cancelado' ? 'Cancelado' : 'Entregado'}</span>` : '';
+      return `
+        <div class="bg-white p-4 rounded-2xl border border-brand-pinkMuted/70 shadow-xs space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-gray-400">#${p.id} · ${escapeHtml(horaPedido(p.fecha))}</span>
+            <span class="flex items-center gap-1">${pagado}${estadoCerrado}</span>
+          </div>
+          ${donde}
+          ${cliente}
+          <ul class="text-xs text-brand-greenDark space-y-0.5">
+            ${(p.items || []).map(i => `<li>${escapeHtml(i.cantidad)} x ${escapeHtml(i.nombre_item)}</li>`).join('')}
+          </ul>
+          ${notas}
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-gray-500">${escapeHtml(p.medio_pago)}</span>
+            <span class="font-black text-brand-pinkDark">$${Number(p.total).toLocaleString('es-AR')}</span>
+          </div>
+          <div class="flex gap-2 pt-1">${botonesPedido(p)}</div>
+        </div>`;
+    }
+
+    function renderPedidos() {
+      ESTADOS_COLUMNA.forEach(estado => {
+        const lista = pedidosActuales.filter(p => p.estado === estado);
+        document.getElementById(`pedidosCuenta-${estado}`).innerText = lista.length ? `(${lista.length})` : '';
+        document.getElementById(`pedidosCol-${estado}`).innerHTML = lista.length
+          ? lista.map(tarjetaPedido).join('')
+          : '<p class="text-xs text-gray-400">Sin pedidos.</p>';
+      });
+      const cerrados = pedidosActuales.filter(p => p.estado === 'entregado' || p.estado === 'cancelado').reverse();
+      document.getElementById('pedidosCuenta-cerrados').innerText = cerrados.length ? `(${cerrados.length})` : '';
+      document.getElementById('pedidosCerrados').innerHTML = cerrados.length
+        ? cerrados.map(tarjetaPedido).join('')
+        : '<p class="text-xs text-gray-400 col-span-full">Todavía no hay pedidos cerrados hoy.</p>';
+      actualizarBotonAvisos();
+    }
+
+    async function cambiarEstadoPedido(id, estado) {
+      if (estado === 'cancelado') {
+        const p = pedidosActuales.find(x => x.id === id);
+        let mensaje = `¿Cancelar el pedido #${id}? Se devuelve el stock.`;
+        if (p && p.mp_estado === 'processed') {
+          mensaje = 'Este pedido ya está pagado con Mercado Pago. Cancelarlo devuelve el stock pero NO devuelve la plata: eso se hace desde Mercado Pago.\n\n¿Cancelar igual?';
+        }
+        if (!confirm(mensaje)) return;
+      }
+      try {
+        const res = await adminFetch(`/api/admin/pedidos/${id}/estado`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ estado })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'No se pudo cambiar el estado del pedido.');
+        }
+      } catch (e) { alert('Error de conexión al cambiar el estado del pedido.'); }
+      await cargarPedidos();
+    }
+
     // ===== MESAS (QR para pedir y, más adelante, pagar) =====
+    async function cargarConfigAdmin() {
+      if (appUrlPublica !== undefined) return;
+      try {
+        const res = await adminFetch('/api/admin/config');
+        if (!res.ok) return;
+        const data = await res.json();
+        appUrlPublica = data.app_url || null;
+      } catch (e) {
+        // Si falla no guardamos nada, así se reintenta en la próxima carga y mientras tanto se usa el origen actual.
+        console.error('Error al cargar la configuración:', e);
+      }
+    }
+
+    function baseUrlMesas() {
+      return appUrlPublica || window.location.origin;
+    }
+
+    // Un QR que apunta a la compu o a la red local no abre desde el celular de un cliente.
+    function baseUrlEsLocal(base) {
+      return base.includes('127.0.0.1') || base.includes('localhost') || base.startsWith('http://192.168.');
+    }
+
     async function loadMesasView() {
+      await cargarConfigAdmin();
+      document.getElementById('mesasAvisoUrl').classList.toggle('hidden', !baseUrlEsLocal(baseUrlMesas()));
       try {
         const res = await adminFetch('/api/mesas');
         const mesas = await res.json();
@@ -1148,7 +1485,7 @@
     }
 
     function urlMesa(mesa) {
-      return `${window.location.origin}/mesa/${encodeURIComponent(mesa.numero)}?token=${encodeURIComponent(mesa.token)}`;
+      return `${baseUrlMesas()}/mesa/${encodeURIComponent(mesa.numero)}?token=${encodeURIComponent(mesa.token)}`;
     }
 
     function renderMesas(mesas) {
@@ -1623,6 +1960,14 @@ async function enviarRespuestaOficial(id) {
 
     document.addEventListener('DOMContentLoaded', () => {
       checkAdminSession();
+      actualizarBotonAvisos();
+      // Tras recargar la página el audio vuelve a quedar bloqueado: cualquier primer clic en el panel lo habilita.
+      document.addEventListener('click', () => {
+        try {
+          const ctx = obtenerAudioCtx();
+          if (ctx && ctx.state === 'suspended') ctx.resume();
+        } catch (e) { /* sin audio, el aviso sigue siendo visual */ }
+      }, { once: true });
       lucide.createIcons();
     });
   </script>

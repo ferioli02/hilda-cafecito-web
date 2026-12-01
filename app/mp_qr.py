@@ -93,7 +93,14 @@ def _llamar(metodo: str, ruta: str, cuerpo=None) -> dict:
         raise MercadoPagoError(0, "Tiempo de espera agotado al conectar con Mercado Pago") from None
 
 
-def crear_orden_qr(external_pos_id: str, modo: str, monto: int, referencia: str) -> dict:
+def crear_orden_qr(
+    external_pos_id: str,
+    modo: str,
+    monto: int,
+    referencia: str,
+    items: list | None = None,
+    descripcion: str | None = None,
+) -> dict:
     if modo not in MODOS_QR_PERMITIDOS:
         raise ValueError(f"Modo QR inválido '{modo}'. Debe ser 'hybrid' o 'dynamic'.")
     # En Python bool hereda de int, así que lo excluimos explícitamente.
@@ -120,6 +127,10 @@ def crear_orden_qr(external_pos_id: str, modo: str, monto: int, referencia: str)
             ]
         },
     }
+    if items is not None:
+        cuerpo["items"] = items
+    if descripcion is not None:
+        cuerpo["description"] = descripcion[:150]
 
     data = _llamar("POST", "/v1/orders", cuerpo)
     type_response = data.get("type_response") or {}
@@ -147,4 +158,23 @@ def cancelar_orden(order_id: str) -> dict:
         "order_id": data.get("id"),
         "estado": data.get("status"),
         "detalle_estado": data.get("status_detail"),
+    }
+
+
+def obtener_qr_caja(external_pos_id: str) -> dict:
+    external_pos_id_seguro = urllib.parse.quote(external_pos_id, safe="")
+    data = _llamar("GET", f"/v2/pos?external_id={external_pos_id_seguro}")
+    puntos_venta = data.get("data") or data.get("results") or []
+    punto_venta = next(
+        (pos for pos in puntos_venta if pos.get("external_id") == external_pos_id),
+        None,
+    )
+    if not punto_venta:
+        raise MercadoPagoError(404, f"No se encontró la caja '{external_pos_id}'")
+
+    qr_response = punto_venta.get("qr_response") or punto_venta.get("qr") or {}
+    return {
+        "image": qr_response.get("image"),
+        "template_document": qr_response.get("template_document"),
+        "template_image": qr_response.get("template_image"),
     }

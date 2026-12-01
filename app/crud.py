@@ -18,6 +18,13 @@ COLUMNAS_PRODUCTOS_EDITABLES = {
     "controla_stock", "stock_actual", "stock_minimo",
 }
 COLUMNAS_PERMISOS_EMPLEADO = {"permiso_stock", "permiso_precios", "permiso_metricas", "permiso_resenas"}
+TRANSICIONES_ESTADO_PEDIDO = {
+    "pendiente": {"en_preparacion", "cancelado"},
+    "en_preparacion": {"listo", "cancelado"},
+    "listo": {"entregado"},
+    "entregado": set(),
+    "cancelado": set(),
+}
 
 # --- AUTENTICACIÓN DE EMPLEADOS & ROLES ---
 def autenticar_empleado(usuario: str, password: str):
@@ -417,6 +424,27 @@ def obtener_pedido_para_cobro(pedido_id: int):
     conn.close()
     return dict(fila) if fila else None
 
+def obtener_items_pedido(pedido_id: int):
+    conn = get_db()
+    filas = conn.execute(
+        """
+        SELECT producto_id, nombre_item, cantidad, precio_unitario
+        FROM pedido_items
+        WHERE pedido_id = ?
+        """,
+        (pedido_id,)
+    ).fetchall()
+    conn.close()
+    return [dict(fila) for fila in filas]
+
+def listar_pedidos_con_cobro_pendiente():
+    conn = get_db()
+    filas = conn.execute(
+        "SELECT id, mp_order_id FROM pedidos WHERE mp_estado = 'created'"
+    ).fetchall()
+    conn.close()
+    return [dict(fila) for fila in filas]
+
 def guardar_orden_mp(pedido_id: int, order_id: str, estado: str):
     conn = get_db()
     conn.execute(
@@ -434,6 +462,104 @@ def actualizar_estado_mp(pedido_id: int, estado: str):
     )
     conn.commit()
     conn.close()
+
+def _obtener_pedido_admin(conn, pedido_id: int):
+    fila = conn.execute(
+        """
+        SELECT p.id, p.fecha, p.estado, p.cliente_nombre, p.tiempo_retiro,
+               p.medio_pago, p.total, p.notas, p.mp_estado, m.numero AS mesa_numero
+        FROM pedidos p
+        LEFT JOIN mesas m ON m.id = p.mesa_id
+        WHERE p.id = ?
+        """,
+        (pedido_id,)
+    ).fetchone()
+    if not fila:
+        return None
+
+    pedido = dict(fila)
+    items = conn.execute(
+        "SELECT nombre_item, cantidad FROM pedido_items WHERE pedido_id = ?",
+        (pedido_id,)
+    ).fetchall()
+    pedido["items"] = [dict(item) for item in items]
+    return pedido
+
+def listar_pedidos_admin():
+    conn = get_db()
+    # Solo pedidos de hoy, en cualquier estado. Antes de existir esta pantalla
+    # ningún pedido salía de 'pendiente', así que sin este corte aparecería todo
+    # el historial como "recibido". Además, un pedido que quedó abierto de un día
+    # para el otro ya no sirve en la pantalla del turno.
+    # 'localtime' usa la zona horaria del servidor: en un hosting hay que
+    # configurarla en America/Argentina/Buenos_Aires.
+    filas = conn.execute("""
+        SELECT p.id
+        FROM pedidos p
+        WHERE date(p.fecha, 'localtime') = date('now', 'localtime')
+        ORDER BY p.id
+    """).fetchall()
+    pedidos = [_obtener_pedido_admin(conn, fila["id"]) for fila in filas]
+    ultimo_id = conn.execute(
+        "SELECT COALESCE(MAX(id), 0) AS ultimo_id FROM pedidos"
+    ).fetchone()["ultimo_id"]
+    conn.close()
+    return {"pedidos": pedidos, "ultimo_id": ultimo_id}
+
+def actualizar_estado_pedido(pedido_id: int, nuevo_estado: str):
+    conn = get_db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        pedido = conn.execute(
+            "SELECT id, estado FROM pedidos WHERE id = ?",
+            (pedido_id,)
+        ).fetchone()
+        if not pedido:
+            conn.rollback()
+            return None
+
+        if nuevo_estado not in TRANSICIONES_ESTADO_PEDIDO.get(pedido["estado"], set()):
+            conn.rollback()
+            raise ValueError("El cambio de estado del pedido no está permitido.")
+
+        if nuevo_estado == "cancelado":
+            items = conn.execute("""
+                SELECT pi.producto_id, pi.cantidad
+                FROM pedido_items pi
+                JOIN productos p ON p.id = pi.producto_id
+                WHERE pi.pedido_id = ? AND p.controla_stock = 1
+            """, (pedido_id,)).fetchall()
+            for item in items:
+                conn.execute("""
+                    UPDATE productos
+                    SET stock_actual = stock_actual + ?,
+                        disponible = CASE
+                            WHEN stock_actual + ? > 0 THEN 1
+                            ELSE disponible
+                        END
+                    WHERE id = ?
+                """, (item["cantidad"], item["cantidad"], item["producto_id"]))
+
+        if nuevo_estado == "en_preparacion":
+            conn.execute(
+                "UPDATE pedidos SET estado = ?, fecha_confirmado = CURRENT_TIMESTAMP WHERE id = ?",
+                (nuevo_estado, pedido_id)
+            )
+        elif nuevo_estado == "entregado":
+            conn.execute(
+                "UPDATE pedidos SET estado = ?, fecha_entregado = CURRENT_TIMESTAMP WHERE id = ?",
+                (nuevo_estado, pedido_id)
+            )
+        else:
+            conn.execute(
+                "UPDATE pedidos SET estado = ? WHERE id = ?",
+                (nuevo_estado, pedido_id)
+            )
+
+        conn.commit()
+        return _obtener_pedido_admin(conn, pedido_id)
+    finally:
+        conn.close()
 
 # --- OPINIONES CON ANTI-SPAM Y RESPUESTAS OFICIALES ---
 def listar_opiniones(solo_aprobadas: bool = True):

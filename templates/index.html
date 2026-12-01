@@ -139,7 +139,7 @@
 
     <div id="promosBannerContainer" class="px-4 sm:px-8 pt-4 pb-1 space-y-2.5"></div>
 
-    <div class="px-4 sm:px-8 pt-2 pb-2">
+    <div id="takeAwayBanner" class="px-4 sm:px-8 pt-2 pb-2">
       <div class="bg-gradient-to-r from-brand-greenDark via-brand-greenAccent to-brand-greenDark rounded-3xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div class="relative z-10 max-w-xl">
           <span class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-brand-pinkMuted mb-2">⚡ Take-Away Express</span>
@@ -276,10 +276,23 @@
           </div>
           <span class="text-lg font-black text-brand-greenDark" id="modalCartTotal">$0</span>
         </div>
-        <button onclick="sendOrderWhatsApp()" class="w-full bg-[#25D366] text-white font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-md">
-          <i data-lucide="message-circle" class="w-5 h-5"></i><span>Enviar Comanda a WhatsApp</span>
+        <button id="sendOrderBtn" onclick="sendOrderWhatsApp()" class="w-full bg-[#25D366] text-white font-bold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-md">
+          <i id="sendOrderIcon" data-lucide="message-circle" class="w-5 h-5"></i><span id="sendOrderLabel">Enviar Comanda a WhatsApp</span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirmación de pedido de mesa -->
+  <div id="mesaConfirmModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative text-center">
+      <button onclick="closeMesaConfirmModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
+      <div class="text-4xl mb-2">🍽️</div>
+      <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-1" id="mesaConfirmTitulo"></h3>
+      <p class="text-sm text-brand-greenAccent mb-3" id="mesaConfirmMesa"></p>
+      <p class="text-2xl font-black text-brand-greenDark mb-3" id="mesaConfirmTotal"></p>
+      <p class="text-xs text-brand-greenAccent mb-4">Podés pagar en la caja. Muy pronto también desde acá con Mercado Pago.</p>
+      <button onclick="closeMesaConfirmModal()" class="w-full bg-brand-greenDark text-white font-bold py-2.5 rounded-xl text-xs">Listo</button>
     </div>
   </div>
 
@@ -395,6 +408,15 @@
       document.getElementById('custTime').classList.add('hidden');
       document.getElementById('cartModalTitle').innerText = `Tu Pedido · Mesa ${mesaActual.numero}`;
       document.getElementById('cartBarLabel').innerText = `Ver Pedido · Mesa ${mesaActual.numero}`;
+      // En la mesa el pedido va directo a la cocina (no hay WhatsApp), así que
+      // el botón pierde el verde y el ícono de WhatsApp. Se hace acá y no en el
+      // HTML porque la mesa recién se confirma después de validar con el servidor.
+      const btnEnviar = document.getElementById('sendOrderBtn');
+      btnEnviar.classList.replace('bg-[#25D366]', 'bg-brand-greenDark');
+      document.getElementById('sendOrderIcon').classList.add('hidden');
+      document.getElementById('sendOrderLabel').innerText = 'Enviar pedido a la cocina';
+      // El cartel de take-away ("retirá sin fila") no tiene sentido sentado en la mesa.
+      document.getElementById('takeAwayBanner').classList.add('hidden');
     }
 
     function cerrarSesion() {
@@ -593,6 +615,15 @@
     function openCartModal() { renderCartModalItems(); document.getElementById('cartModal').classList.remove('hidden'); }
     function closeCartModal() { document.getElementById('cartModal').classList.add('hidden'); }
 
+    // Se arma con textContent (no innerHTML) porque el número de mesa viene del servidor.
+    function openMesaConfirmModal(pedidoId, total) {
+      document.getElementById('mesaConfirmTitulo').textContent = `¡Pedido #${pedidoId} recibido!`;
+      document.getElementById('mesaConfirmMesa').textContent = `Te lo llevamos a la Mesa ${mesaActual.numero}`;
+      document.getElementById('mesaConfirmTotal').textContent = `$${Number(total).toLocaleString('es-AR')}`;
+      document.getElementById('mesaConfirmModal').classList.remove('hidden');
+    }
+    function closeMesaConfirmModal() { document.getElementById('mesaConfirmModal').classList.add('hidden'); }
+
     function renderCartModalItems() {
       const container = document.getElementById('cartItemsList');
       const subtotal = cart.reduce((sum, item) => sum + (item.precio * item.qty), 0);
@@ -737,6 +768,16 @@ async function sendOrderWhatsApp() {
     if (aplicaCupon) {
       currentUser.cupon_usado = 1;
       localStorage.setItem('hilda_user', JSON.stringify(currentUser));
+    }
+    // En la mesa el pedido ya quedó guardado y lo ve la cocina en el panel:
+    // no hace falta WhatsApp. Se usa el total que devolvió el servidor (regla 1).
+    // Se chequea mesaActual acá, al momento del clic, y no al cargar la página.
+    if (mesaActual) {
+      cart = [];
+      updateCartUI();
+      closeCartModal();
+      openMesaConfirmModal(result.pedido_id, result.total);
+      return;
     }
   } catch(e) {
     console.error('Error al enviar el pedido:', e);

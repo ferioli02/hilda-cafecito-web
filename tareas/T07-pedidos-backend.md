@@ -38,4 +38,17 @@ Los pedidos se guardan en la tabla `pedidos`, pero el panel no tiene forma de ve
 
 ## Resultado
 
-(Lo completa la IA al terminar.)
+Archivos cambiados:
+- `app/crud.py`
+- `app/main.py`
+- `app/schemas.py`
+
+Qué hice:
+- Añadí la lista autenticada de pedidos activos y los entregados/cancelados del día, con sus ítems, mesa y `ultimo_id`.
+- Implementé el PATCH autenticado con validación de los cinco estados y las transiciones permitidas; se guardan las fechas de confirmación y entrega.
+- Al cancelar, el cambio de estado y la devolución de stock controlado se realizan en una transacción.
+- Probé importación, estados válidos/inválidos, transiciones, timestamps, listado y restitución de stock con una base SQLite temporal.
+
+### Correcciones
+
+- (Claude, en la auditoría) `listar_pedidos_admin` ahora trae solo los pedidos de hoy, en cualquier estado. Antes traía todos los `pendiente` sin límite de fecha, y como hasta la T07 ningún pedido salía de ese estado, la pantalla de Pedidos se iba a llenar con todo el historial.

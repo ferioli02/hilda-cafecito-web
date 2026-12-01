@@ -12,7 +12,7 @@ from app.schemas import (
     ProductoCreate, ProductoUpdate, CambiarStockSchema, AjustarStockActualSchema,
     PedidoCreateSchema, UsuarioRegistro, UsuarioLogin,
     OpinionCreateSchema, OpinionRespuestaSchema, OpinionToggleSchema, PromoCreateSchema,
-    CerrarCajaSchema, MesaCreateSchema
+    CerrarCajaSchema, MesaCreateSchema, PedidoEstadoUpdateSchema
 )
 from app import crud, mp_qr
 from app.rate_limit import limitar
@@ -194,6 +194,16 @@ def crear_pedido(pedido: PedidoCreateSchema, request: Request):
 # --- COBROS CON QR DE MERCADO PAGO (MOSTRADOR) ---
 MP_MSG_NO_CONFIGURADO = "Mercado Pago no está configurado: falta MP_ACCESS_TOKEN en el archivo .env"
 
+@app.get("/api/mp/qr-mostrador", dependencies=[Depends(obtener_empleado_actual)])
+def obtener_qr_fijo_mostrador():
+    pos_mostrador = os.environ.get("MP_POS_MOSTRADOR", "HILDAMOSTRADOR")
+    try:
+        return mp_qr.obtener_qr_caja(pos_mostrador)
+    except mp_qr.MercadoPagoNoConfigurado:
+        raise HTTPException(status_code=503, detail=MP_MSG_NO_CONFIGURADO)
+    except mp_qr.MercadoPagoError as err:
+        raise HTTPException(status_code=502, detail=err.detalle)
+
 @app.post("/api/pedidos/{pedido_id}/cobro-qr", dependencies=[Depends(obtener_empleado_actual)])
 def iniciar_cobro_qr(pedido_id: int):
     pedido = crud.obtener_pedido_para_cobro(pedido_id)
@@ -202,14 +212,84 @@ def iniciar_cobro_qr(pedido_id: int):
     if pedido["mp_estado"] == "processed":
         raise HTTPException(status_code=409, detail="El pedido ya está pagado")
 
+    # La caja en modo hybrid admite una sola order activa, por eso reconciliamos
+    # las pendientes antes de crear una nueva y evitamos dejar cobros huérfanos.
+    for pendiente in crud.listar_pedidos_con_cobro_pendiente():
+        try:
+            orden_pendiente = mp_qr.obtener_orden(pendiente["mp_order_id"])
+        except mp_qr.MercadoPagoNoConfigurado:
+            logging.warning(
+                "No se pudo consultar la order pendiente del pedido %s: Mercado Pago no está configurado",
+                pendiente["id"],
+            )
+            continue
+        except mp_qr.MercadoPagoError as err:
+            logging.warning(
+                "No se pudo consultar la order pendiente del pedido %s (estado HTTP %s)",
+                pendiente["id"], err.status,
+            )
+            continue
+
+        estado = orden_pendiente["estado"]
+        if estado == "processed":
+            crud.actualizar_estado_mp(pendiente["id"], estado)
+        elif estado == "created":
+            try:
+                orden_pendiente = mp_qr.cancelar_orden(pendiente["mp_order_id"])
+            except mp_qr.MercadoPagoNoConfigurado:
+                logging.warning(
+                    "No se pudo cancelar la order pendiente del pedido %s: Mercado Pago no está configurado",
+                    pendiente["id"],
+                )
+                continue
+            except mp_qr.MercadoPagoError as err:
+                logging.warning(
+                    "No se pudo cancelar la order pendiente del pedido %s (estado HTTP %s)",
+                    pendiente["id"], err.status,
+                )
+                continue
+            crud.actualizar_estado_mp(pendiente["id"], orden_pendiente["estado"])
+        else:
+            crud.actualizar_estado_mp(pendiente["id"], estado)
+
+    pedido = crud.obtener_pedido_para_cobro(pedido_id)
+    if pedido["mp_estado"] == "processed":
+        raise HTTPException(status_code=409, detail="El pedido ya está pagado")
+
     # El monto sale siempre del pedido guardado en la base, nunca del navegador.
     pos_mostrador = os.environ.get("MP_POS_MOSTRADOR", "HILDAMOSTRADOR")
+    items_pedido = crud.obtener_items_pedido(pedido["id"])
+    suma_items = sum(item["precio_unitario"] * item["cantidad"] for item in items_pedido)
+    if suma_items == pedido["total"]:
+        items_mp = [
+            {
+                "title": item["nombre_item"],
+                "unit_price": f"{item['precio_unitario']:.2f}",
+                "quantity": item["cantidad"],
+                "unit_measure": "unit",
+                "external_code": str(item["producto_id"]),
+            }
+            for item in items_pedido
+        ]
+    else:
+        items_mp = [
+            {
+                "title": f"Pedido #{pedido['id']}",
+                "unit_price": f"{pedido['total']:.2f}",
+                "quantity": 1,
+                "unit_measure": "unit",
+                "external_code": f"pedido-{pedido['id']}",
+            }
+        ]
+    descripcion = f"Hilda Cafecito - Pedido #{pedido['id']}"
     try:
         orden = mp_qr.crear_orden_qr(
             external_pos_id=pos_mostrador,
             modo="hybrid",
             monto=pedido["total"],
             referencia=f"pedido-{pedido['id']}",
+            items=items_mp,
+            descripcion=descripcion,
         )
     except mp_qr.MercadoPagoNoConfigurado:
         raise HTTPException(status_code=503, detail=MP_MSG_NO_CONFIGURADO)
@@ -267,6 +347,27 @@ def cancelar_cobro_qr(pedido_id: int):
 @app.get("/api/admin/metrics", dependencies=[Depends(obtener_empleado_actual)])
 def obtener_metricas():
     return crud.obtener_metricas_dashboard()
+
+# El panel necesita saber la dirección pública para armar los QR de las mesas:
+# el navegador solo conoce desde dónde se abrió el panel (a veces 127.0.0.1).
+@app.get("/api/admin/config", dependencies=[Depends(obtener_empleado_actual)])
+def obtener_config_admin():
+    app_url = os.environ.get("APP_URL", "").strip().rstrip("/")
+    return {"app_url": app_url or None}
+
+@app.get("/api/admin/pedidos", dependencies=[Depends(obtener_empleado_actual)])
+def listar_pedidos_admin():
+    return crud.listar_pedidos_admin()
+
+@app.patch("/api/admin/pedidos/{pedido_id}/estado", dependencies=[Depends(obtener_empleado_actual)])
+def cambiar_estado_pedido(pedido_id: int, payload: PedidoEstadoUpdateSchema):
+    try:
+        pedido = crud.actualizar_estado_pedido(pedido_id, payload.estado)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    if not pedido:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    return pedido
 
 # --- CIERRE DE CAJA ---
 @app.post("/api/caja/abrir")

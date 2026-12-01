@@ -1,6 +1,6 @@
 # T06: Los QR de las mesas apuntan a la dirección pública
 
-**Asignada a:** Copilot (modo agente en VS Code)
+**Asignada a:** Claude (subagente), porque Lucio no está y Claude no puede escribir en la terminal ni en VS Code
 **Antes de empezar:** leé `AGENTS.md`. Hacela cuando Antigravity termine T01b, T05 y T04, porque se tocan archivos en común.
 
 ## Problema
@@ -30,4 +30,11 @@
 
 ## Resultado
 
-(Lo completa la IA al terminar.)
+**Archivos cambiados:** `app/main.py`, `templates/admin.html`, `.env.example`.
+
+**Qué hice:**
+- `.env.example`: agregué `APP_URL=` con un comentario que explica que es la dirección pública, sin barra final.
+- `main.py`: nuevo `GET /api/admin/config` (con `Depends(obtener_empleado_actual)`) que devuelve `{"app_url": ...}` leyendo `APP_URL` con `os.environ`, sin la barra final, o `null` si está vacía.
+- `admin.html`: `cargarConfigAdmin()` pide la config una sola vez al abrir Mesas; `urlMesa()` usa `app_url` o, si no hay, `window.location.origin`. Si la base contiene `127.0.0.1`, `localhost` o empieza con `http://192.168.`, se muestra el aviso amarillo sobre la grilla.
+
+**Cómo lo probé:** con un script de Playwright contra uvicorn real (puerto 8741): sin `APP_URL` la config da `null`, sin token da 401 y aparece el aviso; con `APP_URL=https://hildacafecito.com/` la config devuelve la dirección sin barra, el aviso queda oculto y los QR/URL de la mesa apuntan a `https://hildacafecito.com/mesa/7?token=...`. Además `node --check` del JS, import de `app.main` y los harness `test_t02`, `test_qr_real`, `test_t04_t07` y `test_mesas` siguen en 0 fallos.

@@ -14,6 +14,10 @@
 - Cobro con QR de Mercado Pago en el mostrador, en modo `hybrid` (T01, T01b, T02, T04, T05): una sola order activa, productos en el cobro y QR fijo para imprimir.
 - Pantalla de Pedidos con pitido y notificación, estados y cancelación que devuelve el stock (T07, T08).
 - Menú de mesa sin WhatsApp (T09) y QR de mesas con la dirección pública si está `APP_URL` (T06).
+- App publicada en Railway (proyecto `overflowing-spirit`, servicio `hilda-cafecito-web`, volumen en `/data`), dominio `hildacafecito.com.ar` vía Cloudflare.
+
+- Pagar desde la mesa con Checkout Pro (T03), Railway firme (T10), webhooks de Mercado Pago con firma (T11), imprimir los QR de las mesas (T12), README y `docs/` (T13), y las correcciones de la auditoría (T14): auditadas el 1/12/2026.
+- El PRD con lo que falta está en el doc "Hilda Cafecito — Auditoría y Plan de Mejoras", pestaña "PRD y Backlog".
 
 ## Datos de Mercado Pago (cuenta de PRUEBA)
 
@@ -29,9 +33,8 @@
 
 ## Pendiente
 
-1. **T03** (pagar desde la mesa): ficha lista, para Antigravity.
-2. **Prueba real del cobro QR:** pagar con el comprador de prueba, logueado en la app de Mercado Pago **como usuario de prueba**.
-3. **T10, preparar el deploy en Railway:** comando de arranque, volumen, ruta de la base y de los backups configurables, versión de Python, variables (`APP_URL`, `MP_ACCESS_TOKEN`, `ADMIN_SEED_PASSWORD` fuerte, `ALLOWED_ORIGINS`, `TZ`), dominio vía Cloudflare. Falta verificar los docs actuales de Railway antes de escribir la ficha.
-4. Webhooks de Mercado Pago (con firma) una vez publicado.
-5. Comandera (impresora de cocina): más adelante.
-6. Cola de tareas para lanzar Antigravity sin que Claude tenga que escribir en la terminal: falta ver `agy --help`.
+1. **Lucio en Railway** (antes o justo después del push de T03 a T14): cargar `ADMIN_SEED_PASSWORD` fuerte (urgente), `APP_URL=https://hildacafecito.com.ar`, `TZ=America/Argentina/Buenos_Aires`, `BACKUPS_DIR=/data/backups` y `ALLOWED_ORIGINS=https://hildacafecito.com.ar`. Cambiar el comando de arranque como dice `docs/deploy-railway.md`. Revisar en los logs que la contraseña se rotó.
+2. **Prueba real del cobro QR:** pagar con el comprador de prueba, logueado en la app de Mercado Pago **como usuario de prueba**. Y abrir una vez el pago de Checkout Pro desde una mesa, sin pagar.
+3. **Registrar el webhook** en Mercado Pago y cargar `MP_WEBHOOK_SECRET` en Railway, ya con la versión nueva publicada.
+4. Comandera (impresora de cocina): más adelante.
+5. Cola de tareas para lanzar Antigravity sin que Claude tenga que escribir en la terminal: falta ver `agy --help`.

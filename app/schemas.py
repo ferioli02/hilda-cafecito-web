@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field, EmailStr, field_validator
 from typing import List, Optional
 
 # --- 1. EMPLEADOS & LOGIN ADMIN ---
@@ -133,3 +133,23 @@ class CerrarCajaSchema(BaseModel):
 # --- 8. MESAS (QR por mesa: pedir y, más adelante, pagar) ---
 class MesaCreateSchema(BaseModel):
     numero: str = Field(..., min_length=1, max_length=20)
+
+class CheckoutProMesaSchema(BaseModel):
+    numero: str = Field(..., min_length=1, max_length=20)
+    token: str = Field(..., min_length=1)
+
+class VerificarPagoMesaSchema(CheckoutProMesaSchema):
+    payment_id: str = Field(..., min_length=1)
+
+    @field_validator("payment_id", mode="before")
+    @classmethod
+    def normalizar_payment_id(cls, valor):
+        # Mercado Pago devuelve payment_id como número o texto según el origen;
+        # lo normalizamos a texto no vacío (excluyendo bool, que hereda de int).
+        if isinstance(valor, bool):
+            raise ValueError("payment_id inválido")
+        if isinstance(valor, int):
+            return str(valor)
+        if isinstance(valor, str):
+            return valor.strip()
+        return valor

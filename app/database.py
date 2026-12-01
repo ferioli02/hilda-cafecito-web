@@ -10,6 +10,7 @@ logger = logging.getLogger("hilda")
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_NAME = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "hilda_cafecito.db"))
+PASSWORD_DESARROLLO_DEFAULT = "hilda-local-2026"
 
 def get_db():
     conn = sqlite3.connect(DB_NAME)
@@ -46,6 +47,7 @@ def migrar_columnas_faltantes(conn):
             "mesa_id": "INTEGER",
             "mp_order_id": "TEXT",
             "mp_estado": "TEXT",
+            "mp_payment_id": "TEXT",
         },
         "productos": {
             "controla_stock": "INTEGER DEFAULT 0",
@@ -67,11 +69,37 @@ def migrar_columnas_faltantes(conn):
 def rotar_password_admin_si_es_default(conn):
     hash_password_vieja = hashlib.sha256("hilda2026".encode("utf-8")).hexdigest()
     fila = conn.execute("SELECT password_hash FROM empleados WHERE id = 1").fetchone()
-    if fila and fila["password_hash"] == hash_password_vieja:
-        nueva_password = os.environ.get("ADMIN_SEED_PASSWORD", "hilda-local-2026")
+    if not fila:
+        return
+
+    admin_seed = os.environ.get("ADMIN_SEED_PASSWORD", "")
+    # Caso 1: migración desde la contraseña inicial vieja (hash SHA-256 sin salt).
+    if fila["password_hash"] == hash_password_vieja:
+        nueva_password = admin_seed or PASSWORD_DESARROLLO_DEFAULT
         nuevo_hash = hash_pass(nueva_password)
         conn.execute("UPDATE empleados SET password_hash = ? WHERE id = 1", (nuevo_hash,))
         logger.info("Seguridad: contraseña del superadmin rotada desde ADMIN_SEED_PASSWORD")
+        return
+
+    # Caso 2: si en producción se arrancó con la contraseña de desarrollo y luego
+    # se configura ADMIN_SEED_PASSWORD con otra clave, la rotamos automáticamente.
+    if (
+        admin_seed
+        and admin_seed != PASSWORD_DESARROLLO_DEFAULT
+        and verificar_password(PASSWORD_DESARROLLO_DEFAULT, fila["password_hash"])
+    ):
+        nuevo_hash = hash_pass(admin_seed)
+        conn.execute("UPDATE empleados SET password_hash = ? WHERE id = 1", (nuevo_hash,))
+        logger.info("Seguridad: contraseña de desarrollo del superadmin rotada desde ADMIN_SEED_PASSWORD")
+
+def superadmin_usa_password_desarrollo() -> bool:
+    """Devuelve True si el superadmin (id 1) todavía tiene la contraseña de desarrollo."""
+    conn = get_db()
+    fila = conn.execute("SELECT password_hash FROM empleados WHERE id = 1").fetchone()
+    conn.close()
+    if not fila:
+        return False
+    return verificar_password(PASSWORD_DESARROLLO_DEFAULT, fila["password_hash"])
 
 def crear_tablas():
     conn = get_db()
@@ -134,6 +162,7 @@ def crear_tablas():
         estado TEXT DEFAULT 'pendiente',
         mp_order_id TEXT,
         mp_estado TEXT,
+        mp_payment_id TEXT,
         fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
     );
@@ -225,7 +254,7 @@ def crear_tablas():
     """)
 
     # Creamos el Superadmin inicial por defecto
-    pwd_superadmin_default = os.environ.get("ADMIN_SEED_PASSWORD", "hilda-local-2026")
+    pwd_superadmin_default = os.environ.get("ADMIN_SEED_PASSWORD") or PASSWORD_DESARROLLO_DEFAULT
     pwd_superadmin = hash_pass(pwd_superadmin_default)
     cursor.execute("""
         INSERT OR IGNORE INTO empleados (id, nombre, usuario, password_hash, rol, permiso_stock, permiso_precios, permiso_metricas, permiso_resenas)
@@ -239,13 +268,21 @@ def crear_tablas():
     conn.close()
     logger.info("Base de datos y tablas SQL actualizadas exitosamente.")
 
+def obtener_carpeta_backups() -> str:
+    """Usa BACKUPS_DIR si está definida; si no, una carpeta 'backups' al lado de
+    la base (en Railway queda dentro del volumen /data y en local sigue en hilda-app/backups)."""
+    backups_dir = os.environ.get("BACKUPS_DIR", "").strip()
+    if backups_dir:
+        return backups_dir
+    return os.path.join(os.path.dirname(os.path.abspath(DB_NAME)), "backups")
+
 def respaldar_base():
-    """Copia la base SQLite a hilda-app/backups/ con fecha y hora en el nombre.
+    """Copia la base SQLite a la carpeta de backups configurada con fecha y hora.
     Se llama al arrancar el servidor y después periódicamente (ver main.py).
     Guarda solo los últimos MAX_BACKUPS para no llenar el disco con el tiempo."""
     if not os.path.exists(DB_NAME):
         return
-    carpeta_backups = os.path.join(BASE_DIR, "backups")
+    carpeta_backups = obtener_carpeta_backups()
     os.makedirs(carpeta_backups, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     destino = os.path.join(carpeta_backups, f"hilda_cafecito_{timestamp}.db")

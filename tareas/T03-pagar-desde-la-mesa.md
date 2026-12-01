@@ -81,4 +81,22 @@ Endpoints:
 
 ## Resultado
 
-(Lo completa la IA al terminar.)
+### Archivos cambiados
+- `app/mp_checkout.py` (nuevo)
+- `app/database.py`
+- `app/crud.py`
+- `app/schemas.py`
+- `app/main.py`
+- `templates/index.html`
+
+### Qué se hizo
+- Se creó `app/mp_checkout.py` reutilizando `_llamar`, `MercadoPagoError` y `MercadoPagoNoConfigurado` de `app/mp_qr.py`, con `crear_preferencia` (`POST /checkout/preferences`, `unit_price` numérico, `currency_id: "ARS"`, `statement_descriptor: "HILDACAFECITO"`, `back_urls`, `auto_return: "approved"` solo para `https://` sin `localhost` ni `127.0.0.1`, devolviendo `preference_id` e `init_point`) y `obtener_pago` (`GET /v1/payments/<id>`).
+- Se agregó la columna `mp_payment_id TEXT` en `pedidos` tanto en `crear_tablas()` como en `migrar_columnas_faltantes()`, y en `app/crud.py` se sumó `guardar_pago_checkout` (marca `mp_estado = 'processed'` igual que el QR) y se amplió `obtener_pedido_para_cobro` con `estado` y `mp_payment_id`.
+- En `app/schemas.py` y `app/main.py` se agregaron los endpoints públicos con rate limit `POST /api/pedidos/{pedido_id}/checkout-pro` y `POST /api/pedidos/{pedido_id}/verificar-pago`, validando el token de mesa, pertenencia del pedido a la mesa, que no esté cancelado y verificando estado, referencia y monto real contra la API de Mercado Pago (sin volver a consultar si ya estaba pagado).
+- En `templates/index.html` se reemplazó el texto provisorio de `#mesaConfirmModal` por el botón "Pagar con Mercado Pago" (`data-mp-checkout-cta="checkout-pro"`) y la aclaración "O pagás en la caja cuando quieras.", se agregó el modal de resultado `#mesaPagoModal` y la verificación automática al volver de Mercado Pago con `pedido` y `payment_id`/`collection_id`, limpiando luego la URL con `history.replaceState` para dejar solo `token`.
+
+### Cómo se probó
+- `python -c "import app.main"` corrió sin errores.
+- `node --check` pasó sin errores en los 2 bloques `<script>` de `templates/index.html`.
+- Prueba automatizada en base SQLite temporal con `urllib.request.urlopen` simulado: migración de `mp_payment_id`, validaciones 403/404/409/503/502/429 en ambos endpoints, generación de preferencia local (sin `auto_return`) y HTTPS (con `auto_return="approved"`), verificación estricta de referencia y monto en `verificar-pago` e idempotencia al ya estar pagado.
+- Nota: la prueba real contra `api.mercadopago.com` con `.env` no pudo ejecutarse porque este entorno corre sin salida a internet (se verificó igualmente que `.env` carga `MP_ACCESS_TOKEN`). Queda pendiente para Lucio abrir el `init_point` una vez desde su compu (sin pagar) si quiere comprobarlo en vivo.

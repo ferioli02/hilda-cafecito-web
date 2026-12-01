@@ -418,8 +418,17 @@ def registrar_comanda(pedido: PedidoCreateSchema):
 def obtener_pedido_para_cobro(pedido_id: int):
     conn = get_db()
     fila = conn.execute(
-        "SELECT id, total, mesa_id, mp_order_id, mp_estado FROM pedidos WHERE id = ?",
+        "SELECT id, total, estado, mesa_id, mp_order_id, mp_estado, mp_payment_id FROM pedidos WHERE id = ?",
         (pedido_id,)
+    ).fetchone()
+    conn.close()
+    return dict(fila) if fila else None
+
+def obtener_pedido_por_mp_order_id(order_id: str):
+    conn = get_db()
+    fila = conn.execute(
+        "SELECT id, total, estado, mesa_id, mp_order_id, mp_estado, mp_payment_id FROM pedidos WHERE mp_order_id = ?",
+        (order_id,)
     ).fetchone()
     conn.close()
     return dict(fila) if fila else None
@@ -455,10 +464,30 @@ def guardar_orden_mp(pedido_id: int, order_id: str, estado: str):
     conn.close()
 
 def actualizar_estado_mp(pedido_id: int, estado: str):
+    # Un pedido ya confirmado ('processed') nunca se "despaga" por un aviso tardío
+    # (como un QR viejo cancelado o vencido): solo puede cambiar si llega una
+    # devolución real ('refunded'). Lo exigimos en el propio UPDATE para que no
+    # dependa de quién llame a esta función.
     conn = get_db()
     conn.execute(
-        "UPDATE pedidos SET mp_estado = ? WHERE id = ?",
-        (estado, pedido_id)
+        """
+        UPDATE pedidos
+        SET mp_estado = ?
+        WHERE id = ?
+          AND (mp_estado IS NULL OR mp_estado != 'processed' OR ? = 'refunded')
+        """,
+        (estado, pedido_id, estado)
+    )
+    conn.commit()
+    conn.close()
+
+def guardar_pago_checkout(pedido_id: int, payment_id: str):
+    # En todo el sistema 'processed' significa "pagado", así la pantalla de
+    # Pedidos muestra el pedido como "Pagado" igual que un cobro QR del mostrador.
+    conn = get_db()
+    conn.execute(
+        "UPDATE pedidos SET mp_payment_id = ?, mp_estado = 'processed' WHERE id = ?",
+        (str(payment_id), pedido_id)
     )
     conn.commit()
     conn.close()
@@ -511,7 +540,7 @@ def actualizar_estado_pedido(pedido_id: int, nuevo_estado: str):
     try:
         conn.execute("BEGIN IMMEDIATE")
         pedido = conn.execute(
-            "SELECT id, estado FROM pedidos WHERE id = ?",
+            "SELECT id, estado, mp_estado FROM pedidos WHERE id = ?",
             (pedido_id,)
         ).fetchone()
         if not pedido:
@@ -521,6 +550,14 @@ def actualizar_estado_pedido(pedido_id: int, nuevo_estado: str):
         if nuevo_estado not in TRANSICIONES_ESTADO_PEDIDO.get(pedido["estado"], set()):
             conn.rollback()
             raise ValueError("El cambio de estado del pedido no está permitido.")
+
+        # Cancelar en el panel devuelve el stock pero no reembolsa dinero en
+        # Mercado Pago; bloqueamos la cancelación si el pedido ya fue pagado.
+        if nuevo_estado == "cancelado" and pedido["mp_estado"] == "processed":
+            conn.rollback()
+            raise ValueError(
+                "El pedido ya está pagado: hacé la devolución en Mercado Pago antes de cancelarlo."
+            )
 
         if nuevo_estado == "cancelado":
             items = conn.execute("""

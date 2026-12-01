@@ -333,6 +333,9 @@
             Cada mesa tiene su propio código QR. El cliente lo escanea, entra al menú ya identificado con esa mesa, y pide desde ahí.
             Si el QR se pierde o se daña, regenerálo — el papel viejo deja de funcionar al instante.
           </p>
+          <button onclick="imprimirQrMesas()" class="mb-4 bg-brand-greenDark hover:bg-brand-greenAccent text-white font-bold py-2.5 px-4 rounded-xl text-xs shadow-md transition-all">
+            Imprimir QR de las mesas
+          </button>
           <form onsubmit="crearMesa(event)" class="flex items-end gap-2 max-w-xs">
             <div class="flex-1">
               <label class="block text-[10px] font-bold uppercase text-brand-greenDark mb-1">Número / nombre de mesa</label>
@@ -1486,6 +1489,94 @@
 
     function urlMesa(mesa) {
       return `${baseUrlMesas()}/mesa/${encodeURIComponent(mesa.numero)}?token=${encodeURIComponent(mesa.token)}`;
+    }
+
+    async function imprimirQrMesas() {
+      if (baseUrlEsLocal(baseUrlMesas()) &&
+          !confirm('Estos QR todavía apuntan a esta compu y no van a abrir desde el celular de un cliente. ¿Imprimir igual para probar?')) {
+        return;
+      }
+
+      const ventana = window.open('', '_blank');
+      if (!ventana) {
+        alert('Permití las ventanas emergentes para imprimir los QR de las mesas.');
+        return;
+      }
+
+      try {
+        const res = await adminFetch('/api/mesas');
+        const mesas = await res.json();
+        if (!res.ok) {
+          ventana.close();
+          alert(mesas.detail || 'No se pudieron cargar las mesas.');
+          return;
+        }
+
+        const mesasActivas = mesas.filter(mesa => mesa.activa);
+        if (!mesasActivas.length) {
+          ventana.close();
+          alert('No hay mesas activas para imprimir.');
+          return;
+        }
+
+        const carteles = await Promise.all(mesasActivas.map(async mesa => {
+          const qr = await QRCode.toDataURL(urlMesa(mesa), { width: 320, margin: 2 });
+          return `
+            <article class="cartel">
+              <h1>Hilda Cafecito</h1>
+              <h2>Mesa ${escapeHtml(mesa.numero)}</h2>
+              <img src="${qr}" alt="QR para la Mesa ${escapeHtml(mesa.numero)}">
+              <p>Escaneá para ver el menú y pedir</p>
+            </article>
+          `;
+        }));
+
+        ventana.document.open();
+        ventana.document.write(`<!DOCTYPE html>
+          <html lang="es">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>QR de las mesas · Hilda Cafecito</title>
+            <style>
+              @page { size: A4; margin: 12mm; }
+              * { box-sizing: border-box; }
+              body { margin: 0; color: #212622; font-family: Arial, sans-serif; }
+              main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10mm; }
+              .cartel {
+                min-height: 120mm; padding: 10mm 6mm; border: 1px solid #d5d5d5;
+                display: flex; flex-direction: column; align-items: center; justify-content: center;
+                text-align: center; break-inside: avoid; page-break-inside: avoid;
+              }
+              h1 { margin: 0 0 6mm; font-size: 20pt; }
+              h2 { margin: 0 0 5mm; font-size: 32pt; }
+              img { width: 70mm; height: 70mm; object-fit: contain; }
+              p { margin: 5mm 0 0; font-size: 14pt; font-weight: bold; }
+              @media screen {
+                body { padding: 12mm; background: #f3f4f6; }
+                .cartel { background: white; }
+              }
+            </style>
+          </head>
+          <body><main>${carteles.join('')}</main>
+            <script>
+              const imagenes = Array.from(document.images);
+              Promise.all(imagenes.map(imagen => imagen.complete
+                ? Promise.resolve()
+                : new Promise(resolve => {
+                    imagen.addEventListener('load', resolve, { once: true });
+                    imagen.addEventListener('error', resolve, { once: true });
+                  })
+              )).then(() => window.print());
+            <\/script>
+          </body>
+          </html>`);
+        ventana.document.close();
+      } catch (e) {
+        ventana.close();
+        console.error('Error al preparar los QR de las mesas para imprimir:', e);
+        alert('No se pudieron preparar los QR para imprimir.');
+      }
     }
 
     function renderMesas(mesas) {

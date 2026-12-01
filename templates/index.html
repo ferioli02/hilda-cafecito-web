@@ -291,8 +291,20 @@
       <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-1" id="mesaConfirmTitulo"></h3>
       <p class="text-sm text-brand-greenAccent mb-3" id="mesaConfirmMesa"></p>
       <p class="text-2xl font-black text-brand-greenDark mb-3" id="mesaConfirmTotal"></p>
-      <p class="text-xs text-brand-greenAccent mb-4">Podés pagar en la caja. Muy pronto también desde acá con Mercado Pago.</p>
+      <button id="mesaPagarMpBtn" onclick="pagarPedidoMesaConMP()" data-mp-checkout-cta="checkout-pro" class="w-full bg-[#009EE3] hover:bg-[#0082BC] text-white font-bold py-3 px-4 rounded-xl text-xs mb-2 shadow-md transition-all">Pagar con Mercado Pago</button>
+      <p class="text-[11px] text-brand-greenAccent mb-4">O pagás en la caja cuando quieras.</p>
       <button onclick="closeMesaConfirmModal()" class="w-full bg-brand-greenDark text-white font-bold py-2.5 rounded-xl text-xs">Listo</button>
+    </div>
+  </div>
+
+  <!-- MODAL: Resultado de pago de mesa (Checkout Pro) -->
+  <div id="mesaPagoModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-brand-cream rounded-3xl p-6 shadow-2xl border border-brand-pinkMuted relative text-center">
+      <button onclick="closeMesaPagoModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-brand-pinkLight text-brand-pinkDark"><i data-lucide="x" class="w-4 h-4"></i></button>
+      <div class="text-4xl mb-2" id="mesaPagoIcono">💳</div>
+      <h3 class="font-serif font-bold text-lg text-brand-greenDark mb-2" id="mesaPagoTitulo"></h3>
+      <p class="text-xs text-brand-greenAccent mb-4" id="mesaPagoMensaje"></p>
+      <button onclick="closeMesaPagoModal()" class="w-full bg-brand-greenDark text-white font-bold py-2.5 rounded-xl text-xs">Listo</button>
     </div>
   </div>
 
@@ -373,6 +385,8 @@
     // queda { id, numero } una vez validado contra el servidor. Mientras es
     // null, la página se comporta como el menú normal de take-away.
     let mesaActual = null;
+    let mesaToken = null;
+    let ultimoPedidoMesaId = null;
 
     // Lee /mesa/<numero> de la URL + ?token=... y lo valida contra el
     // servidor (igual que hace el panel admin, pero del lado del cliente).
@@ -390,7 +404,9 @@
           return;
         }
         mesaActual = await res.json(); // { id, numero }
+        mesaToken = token;
         aplicarContextoMesa();
+        await verificarRetornoPagoMesa();
       } catch (e) {
         console.error('Error al validar la mesa:', e);
       }
@@ -617,12 +633,98 @@
 
     // Se arma con textContent (no innerHTML) porque el número de mesa viene del servidor.
     function openMesaConfirmModal(pedidoId, total) {
+      ultimoPedidoMesaId = pedidoId;
       document.getElementById('mesaConfirmTitulo').textContent = `¡Pedido #${pedidoId} recibido!`;
       document.getElementById('mesaConfirmMesa').textContent = `Te lo llevamos a la Mesa ${mesaActual.numero}`;
       document.getElementById('mesaConfirmTotal').textContent = `$${Number(total).toLocaleString('es-AR')}`;
+      const btnMp = document.getElementById('mesaPagarMpBtn');
+      if (btnMp) {
+        btnMp.disabled = false;
+        btnMp.textContent = 'Pagar con Mercado Pago';
+      }
       document.getElementById('mesaConfirmModal').classList.remove('hidden');
     }
     function closeMesaConfirmModal() { document.getElementById('mesaConfirmModal').classList.add('hidden'); }
+
+    function openMesaPagoModal(aprobado) {
+      document.getElementById('mesaPagoIcono').textContent = aprobado ? '✅' : '⚠️';
+      document.getElementById('mesaPagoTitulo').textContent = aprobado
+        ? '¡Pago aprobado! Gracias.'
+        : 'Pago no completado';
+      document.getElementById('mesaPagoMensaje').textContent = aprobado
+        ? 'Tu pago ya quedó registrado en el local.'
+        : 'El pago no se completó. Podés intentar de nuevo o pagar en la caja.';
+      document.getElementById('mesaPagoModal').classList.remove('hidden');
+    }
+    function closeMesaPagoModal() { document.getElementById('mesaPagoModal').classList.add('hidden'); }
+
+    async function pagarPedidoMesaConMP() {
+      if (!mesaActual || !mesaToken || !ultimoPedidoMesaId) return;
+      const btn = document.getElementById('mesaPagarMpBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Conectando con Mercado Pago...';
+      }
+      try {
+        const res = await fetch(`/api/pedidos/${encodeURIComponent(ultimoPedidoMesaId)}/checkout-pro`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ numero: mesaActual.numero, token: mesaToken })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.detail || 'No pudimos iniciar el pago con Mercado Pago.');
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Pagar con Mercado Pago';
+          }
+          return;
+        }
+        window.location.href = data.init_point;
+      } catch (e) {
+        console.error('Error al iniciar Checkout Pro:', e);
+        alert('No pudimos conectar con el servidor para iniciar el pago. Probá de nuevo o pagá en la caja.');
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Pagar con Mercado Pago';
+        }
+      }
+    }
+
+    // Al volver de Checkout Pro, Mercado Pago agrega payment_id / collection_id
+    // a la URL. Nunca confiamos en los query params: le pedimos al servidor que
+    // consulte el pago real en Mercado Pago y limpie la URL al terminar.
+    async function verificarRetornoPagoMesa() {
+      if (!mesaActual || !mesaToken) return;
+      const params = new URLSearchParams(window.location.search);
+      const pedidoId = params.get('pedido');
+      const rawPaymentId = params.get('payment_id');
+      const rawCollectionId = params.get('collection_id');
+      const paymentId = (rawPaymentId && rawPaymentId !== 'null')
+        ? rawPaymentId
+        : (rawCollectionId || rawPaymentId);
+      if (!pedidoId || !paymentId) return;
+
+      try {
+        const res = await fetch(`/api/pedidos/${encodeURIComponent(pedidoId)}/verificar-pago`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            numero: mesaActual.numero,
+            token: mesaToken,
+            payment_id: paymentId
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        openMesaPagoModal(res.ok && data.estado === 'approved');
+      } catch (e) {
+        console.error('Error al verificar el pago de mesa:', e);
+        openMesaPagoModal(false);
+      } finally {
+        const urlLimpia = `${window.location.pathname}?token=${encodeURIComponent(mesaToken)}`;
+        history.replaceState(null, '', urlLimpia);
+      }
+    }
 
     function renderCartModalItems() {
       const container = document.getElementById('cartItemsList');

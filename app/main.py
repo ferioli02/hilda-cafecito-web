@@ -2,22 +2,32 @@ from fastapi import FastAPI, HTTPException, status, Depends, Header, Request
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 import os
+import sys
+import json
 import asyncio
 import logging
+import urllib.parse
 
-from app.database import crear_tablas, get_db, respaldar_base
+from app.database import crear_tablas, get_db, respaldar_base, superadmin_usa_password_desarrollo
 from app.seed import sembrar_si_vacio
 from app.schemas import (
     EmpleadoLoginSchema, EmpleadoCreateSchema, EmpleadoPermisosUpdate,
     ProductoCreate, ProductoUpdate, CambiarStockSchema, AjustarStockActualSchema,
     PedidoCreateSchema, UsuarioRegistro, UsuarioLogin,
     OpinionCreateSchema, OpinionRespuestaSchema, OpinionToggleSchema, PromoCreateSchema,
-    CerrarCajaSchema, MesaCreateSchema, PedidoEstadoUpdateSchema
+    CerrarCajaSchema, MesaCreateSchema, PedidoEstadoUpdateSchema,
+    CheckoutProMesaSchema, VerificarPagoMesaSchema
 )
-from app import crud, mp_qr
+from app import crud, mp_qr, mp_checkout, mp_webhooks
 from app.rate_limit import limitar
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+# Redirigimos los logs a stdout porque Python usa stderr por defecto y Railway
+# clasifica todo lo que sale por stderr como error.
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    stream=sys.stdout,
+)
 
 # Cada cuántas horas se hace un backup automático de la base mientras el
 # servidor sigue corriendo (además del backup que ya se hace al arrancar).
@@ -57,6 +67,12 @@ async def _ciclo_backups():
 @app.on_event("startup")
 def startup():
     crear_tablas()
+    app_url = os.environ.get("APP_URL", "").strip()
+    if app_url.startswith("https://") and superadmin_usa_password_desarrollo():
+        logging.warning(
+            "ALERTA DE SEGURIDAD: el superadmin sigue usando la contraseña de desarrollo en HTTPS. "
+            "Configurá ADMIN_SEED_PASSWORD con una contraseña fuerte y redesplegá para rotarla automáticamente."
+        )
     sembrar_si_vacio()
     asyncio.create_task(_ciclo_backups())  # hace un backup ya mismo y después cada BACKUP_INTERVALO_HORAS
 
@@ -327,7 +343,11 @@ def consultar_cobro_qr(pedido_id: int):
 @app.post("/api/pedidos/{pedido_id}/cobro-qr/cancelar", dependencies=[Depends(obtener_empleado_actual)])
 def cancelar_cobro_qr(pedido_id: int):
     pedido = crud.obtener_pedido_para_cobro(pedido_id)
-    if not pedido or not pedido["mp_order_id"]:
+    if not pedido:
+        raise HTTPException(status_code=404, detail="El pedido no tiene una orden de cobro QR")
+    if pedido["mp_estado"] == "processed":
+        raise HTTPException(status_code=409, detail="El pedido ya está pagado")
+    if not pedido["mp_order_id"]:
         raise HTTPException(status_code=404, detail="El pedido no tiene una orden de cobro QR")
 
     try:
@@ -343,6 +363,158 @@ def cancelar_cobro_qr(pedido_id: int):
         "estado": orden["estado"],
         "detalle_estado": orden["detalle_estado"],
     }
+
+# --- PAGOS DESDE LA MESA CON CHECKOUT PRO (MERCADO PAGO) ---
+def _validar_pedido_de_mesa(pedido_id: int, numero: str, token: str):
+    """Valida que la mesa sea legítima por su token y que el pedido exista,
+    pertenezca a esa mesa y no esté cancelado."""
+    mesa = crud.validar_mesa_token(numero, token)
+    if not mesa:
+        raise HTTPException(status_code=403, detail="Mesa inválida o deshabilitada.")
+
+    pedido = crud.obtener_pedido_para_cobro(pedido_id)
+    if not pedido:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    if pedido["mesa_id"] != mesa["id"]:
+        raise HTTPException(status_code=403, detail="El pedido no pertenece a esta mesa")
+    if pedido["estado"] == "cancelado":
+        raise HTTPException(status_code=409, detail="El pedido está cancelado")
+    return pedido
+
+@app.post("/api/pedidos/{pedido_id}/checkout-pro")
+def crear_checkout_pro_mesa(pedido_id: int, payload: CheckoutProMesaSchema, request: Request):
+    limitar(request, "checkout_pro_mesa", max_intentos=10, ventana_segundos=60)
+    pedido = _validar_pedido_de_mesa(pedido_id, payload.numero, payload.token)
+    if pedido["mp_estado"] == "processed":
+        raise HTTPException(status_code=409, detail="El pedido ya está pagado")
+
+    # Armamos los ítems desde la base igual que en el cobro QR: uno por producto
+    # si la suma da el total (por ejemplo, sin cupón) y, si no, uno solo por el total.
+    items_pedido = crud.obtener_items_pedido(pedido["id"])
+    suma_items = sum(item["precio_unitario"] * item["cantidad"] for item in items_pedido)
+    if items_pedido and suma_items == pedido["total"]:
+        items_mp = [
+            {
+                "title": item["nombre_item"],
+                "quantity": item["cantidad"],
+                "unit_price": item["precio_unitario"],
+                "currency_id": "ARS",
+            }
+            for item in items_pedido
+        ]
+    else:
+        items_mp = [
+            {
+                "title": f"Pedido #{pedido['id']}",
+                "quantity": 1,
+                "unit_price": pedido["total"],
+                "currency_id": "ARS",
+            }
+        ]
+
+    base_url = os.environ.get("APP_URL", "").strip().rstrip("/") or str(request.base_url).rstrip("/")
+    numero_seguro = urllib.parse.quote(payload.numero, safe="")
+    token_seguro = urllib.parse.quote(payload.token, safe="")
+    base_retorno = f"{base_url}/mesa/{numero_seguro}?token={token_seguro}&pedido={pedido['id']}"
+
+    try:
+        preferencia = mp_checkout.crear_preferencia(
+            pedido_id=pedido["id"],
+            items=items_mp,
+            total=pedido["total"],
+            base_retorno=base_retorno,
+        )
+    except mp_checkout.MercadoPagoNoConfigurado:
+        raise HTTPException(status_code=503, detail=MP_MSG_NO_CONFIGURADO)
+    except mp_checkout.MercadoPagoError as err:
+        raise HTTPException(status_code=502, detail=err.detalle)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+    return {"init_point": preferencia["init_point"]}
+
+@app.post("/api/pedidos/{pedido_id}/verificar-pago")
+def verificar_pago_mesa(pedido_id: int, payload: VerificarPagoMesaSchema, request: Request):
+    limitar(request, "verificar_pago_mesa", max_intentos=10, ventana_segundos=60)
+    pedido = _validar_pedido_de_mesa(pedido_id, payload.numero, payload.token)
+
+    # Si ya quedó marcado como pagado, no volvemos a pegarle a Mercado Pago.
+    if pedido["mp_estado"] == "processed":
+        return {"estado": "approved"}
+
+    try:
+        pago = mp_checkout.obtener_pago(payload.payment_id)
+    except mp_checkout.MercadoPagoNoConfigurado:
+        raise HTTPException(status_code=503, detail=MP_MSG_NO_CONFIGURADO)
+    except mp_checkout.MercadoPagoError as err:
+        raise HTTPException(status_code=502, detail=err.detalle)
+
+    estado_pago = pago.get("estado")
+    referencia_esperada = f"pedido-{pedido['id']}"
+    monto_pago = pago.get("monto")
+    monto_coincide = (
+        monto_pago is not None
+        and not isinstance(monto_pago, bool)
+        and isinstance(monto_pago, (int, float))
+        and abs(float(monto_pago) - float(pedido["total"])) < 0.005
+    )
+
+    if estado_pago == "approved":
+        if pago.get("referencia") == referencia_esperada and monto_coincide:
+            crud.guardar_pago_checkout(pedido["id"], payload.payment_id)
+            return {"estado": "approved"}
+        # El pago existe y está aprobado en MP, pero no corresponde a este pedido
+        # ni a su monto: nunca lo damos por aprobado para evitar suplantación.
+        return {"estado": "rejected"}
+
+    return {"estado": estado_pago or "desconocido"}
+
+# --- WEBHOOKS DE MERCADO PAGO (CON VALIDACIÓN DE FIRMA) ---
+@app.post("/api/webhooks/mercadopago")
+async def recibir_webhook_mercadopago(request: Request):
+    limitar(request, "webhook_mercadopago", max_intentos=60, ventana_segundos=60)
+
+    x_signature = request.headers.get("x-signature")
+    x_request_id = request.headers.get("x-request-id")
+    # Usamos data.id de la URL porque es el valor que Mercado Pago incluye en la firma.
+    data_id = request.query_params.get("data.id")
+
+    try:
+        firma_valida = mp_webhooks.validar_firma(x_signature, x_request_id, data_id)
+    except mp_webhooks.WebhookNoConfigurado as err:
+        logging.warning("Webhook de Mercado Pago rechazado: falta MP_WEBHOOK_SECRET.")
+        raise HTTPException(status_code=503, detail=str(err))
+
+    if not firma_valida:
+        logging.warning("Webhook de Mercado Pago rechazado: firma inválida o datos incompletos.")
+        raise HTTPException(status_code=401, detail="Firma de webhook inválida")
+
+    cuerpo = {}
+    try:
+        raw = await request.body()
+        if raw:
+            parsed = json.loads(raw.decode("utf-8"))
+            if isinstance(parsed, dict):
+                cuerpo = parsed
+    except Exception:
+        cuerpo = {}
+
+    tipo = (
+        cuerpo.get("type")
+        or cuerpo.get("topic")
+        or request.query_params.get("type")
+        or request.query_params.get("topic")
+    )
+
+    try:
+        return mp_webhooks.procesar_notificacion(tipo, data_id)
+    except mp_qr.MercadoPagoNoConfigurado:
+        logging.error("Webhook MP: falta MP_ACCESS_TOKEN al consultar la API.")
+        raise HTTPException(status_code=503, detail=MP_MSG_NO_CONFIGURADO)
+    except mp_qr.MercadoPagoError as err:
+        # Devolvemos 502 para que Mercado Pago reintente, sin loguear datos sensibles.
+        logging.error("Webhook MP: error al consultar Mercado Pago (estado HTTP %s).", err.status)
+        raise HTTPException(status_code=502, detail="Error al consultar Mercado Pago")
 
 @app.get("/api/admin/metrics", dependencies=[Depends(obtener_empleado_actual)])
 def obtener_metricas():

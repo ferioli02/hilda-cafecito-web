@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status, Depends, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 import os
 import sys
 import json
@@ -85,6 +86,10 @@ app.add_middleware(
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
+
+# El JavaScript del panel está en static/, un archivo por pantalla (T21), para que
+# sea fácil encontrar cada parte y dos personas puedan tocar pantallas distintas a la vez.
+app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 
 MP_MSG_NO_CONFIGURADO = "Mercado Pago no está configurado: falta MP_ACCESS_TOKEN en el archivo .env"
 
@@ -630,4 +635,4 @@ def crear_promo(p: PromoCreateSchema):
 
 @app.patch("/api/promociones/{promo_id}/toggle", dependencies=[Depends(requerir_permiso("permiso_precios"))])
 def cambiar_estado_promo(promo_id: int, activa: int):
-    return crud.toggle_promocion(promo_id, activa)
+    return crud.toggle_promocion(promo_id, activa)

@@ -1,6 +1,6 @@
 # T21: Un panel que no se rompe solo
 
-**Asignada a:** GitHub Copilot (VS Code, modo Agent)
+**Asignada a:** GitHub Copilot (VS Code, modo Agent). Como Copilot no anduvo, la hizo Claude el 2/12.
 **Cuándo:** al final, cuando estén terminadas y auditadas la T17 y la T19 (tocan `templates/admin.html` y `app/main.py`) y la T20 (Copilot no puede hacer dos fichas a la vez).
 **Antes de empezar:** leé `AGENTS.md`. Tocá solo los archivos de la lista.
 
@@ -72,4 +72,16 @@ No tenés terminal, así que **Claude lo prueba en la auditoría** abriendo cada
 
 ## Resultado
 
-(lo completa quien implementa)
+Hecha por Claude el 2/12/2026.
+
+**Archivos:** `templates/admin.html`, `templates/index.html`, `app/main.py` (montaje de `/static`) y la carpeta nueva `static/` (`comun.js` y `admin/base.js`, `pedidos.js`, `mostrador.js`, `caja.js`, `productos.js`, `mesas.js`, `metricas.js`, `promos.js`, `opiniones.js`, `equipo.js`).
+
+**Qué se hizo:**
+- Versiones fijas: Tailwind `3.4.17`, Lucide `0.468.0` y Chart.js `4.4.7`. Ojo: la ficha decía `chart.umd.min.js`, pero ese archivo no existe en la 4.4.7; se usa `dist/chart.umd.js`, que ya viene minificado. Los 28 íconos que usan las dos páginas existen en Lucide 0.468.0.
+- El `<script>` grande del panel (unas 1.900 líneas) se pasó a un archivo por pantalla, con un script que copia las líneas tal cual y controla que no se pierda ni se repita ninguna. Las variables globales van al archivo de la pantalla que las usa. `admin.html` quedó en 686 líneas: el HTML y los `<script src>`.
+- `escapeHtml` quedó una sola vez, en `static/comun.js`, y la usan el panel y el menú.
+
+**Cómo se probó:**
+- `python -m unittest discover -s tests/unit -t .`: 56 pruebas OK.
+- En Chromium, con la versión de antes y la de ahora lado a lado, Mercado Pago simulado y las librerías reales de esas versiones: login, las 9 pestañas, gráficos de métricas, editar y guardar un producto, abrir caja, venta en efectivo, cobro QR (modal, QR dibujado y "Pago aprobado"), cerrar caja, crear mesa, pedidos, menú público y página de mesa. Las dos versiones dan exactamente el mismo resultado y ningún error de JavaScript. Lo único distinto son las direcciones de las librerías.
+- Tailwind no se pudo cargar desde el servidor de pruebas (bloquea esa dirección): conviene abrir el panel una vez en la compu antes de subir, para ver que los estilos se ven bien.

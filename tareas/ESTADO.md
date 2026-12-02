@@ -41,9 +41,9 @@ Lucio eligió hacer las cinco mejoras de la revisión de arquitectura (2/12/2026
 | T16 carta de Bistrosoft | Antigravity | `app/importar_carta.py`, `docs/manual-del-panel.md` | auditada OK, commiteada el 2/12 (falta push) |
 | T17 permisos en el servidor (urgente) | Antigravity | `app/main.py`, `app/schemas.py`, `templates/admin.html` | auditada OK el 2/12, en el commit del 2/12 |
 | T18 pruebas automáticas | Claude | `tests/unit/` | hecha el 2/12 (34 pruebas OK), en el commit del 2/12 |
-| T19 cobros en un solo lugar | Antigravity | `app/main.py`, `app/mp_*.py`, `app/cobros.py`, `app/mp_cliente.py` | auditada OK el 2/12 (56 pruebas OK), falta commitear |
-| T20 conexiones y stock de a uno | Claude (Copilot no anduvo) | `app/database.py`, `app/crud.py` | hecha el 2/12 (39 pruebas OK), falta commitear |
-| T21 panel en partes y versiones fijas | Claude o Antigravity (Copilot no anduvo) | `templates/`, `static/`, una línea de `app/main.py` | al final, después de T17, T19 y T20 |
+| T19 cobros en un solo lugar | Antigravity | `app/main.py`, `app/mp_*.py`, `app/cobros.py`, `app/mp_cliente.py` | auditada OK el 2/12, commiteada (falta push) |
+| T20 conexiones y stock de a uno | Claude (Copilot no anduvo) | `app/database.py`, `app/crud.py` | hecha el 2/12, commiteada (falta push) |
+| T21 panel en partes y versiones fijas | Claude (Copilot no anduvo) | `templates/`, `static/`, una línea de `app/main.py` | hecha por Claude el 2/12 (56 pruebas OK y panel probado), falta commitear |
 
 Cada ficha se audita antes del commit, como siempre.
 

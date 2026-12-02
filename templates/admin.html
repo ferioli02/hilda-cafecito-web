@@ -237,6 +237,67 @@
           <span id="stockBajoBannerTexto"></span>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="adminProductsGrid"></div>
+
+        <!-- Costos y precio sugerido (plegable, cerrada al entrar) -->
+        <details id="costosSeccion" ontoggle="alAlternarSeccionCostos(this)" class="bg-white rounded-3xl border border-brand-pinkMuted/70 shadow-xs p-5">
+          <summary class="font-serif font-bold text-base text-brand-greenDark cursor-pointer select-none">
+            Costos y precio sugerido
+          </summary>
+          <div class="mt-4 space-y-4">
+            <div id="costosSinPermiso" class="hidden bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-4 text-xs font-semibold">
+              No tenés permiso para ver costos
+            </div>
+            <div id="costosPanel" class="space-y-4">
+              <p class="text-xs text-brand-greenAccent" id="costosExplicacionTexto">
+                El margen es qué parte del precio es ganancia. Con 70%, de cada $1.000 que cobrás, $700 te quedan para cubrir sueldos, alquiler y ganancia.
+              </p>
+
+              <!-- Bloque editable de márgenes objetivo (general y por categoría) -->
+              <div class="bg-brand-pinkLight/40 rounded-2xl border border-brand-pinkMuted p-4 space-y-3">
+                <h4 class="font-serif font-bold text-sm text-brand-greenDark">Márgenes objetivo</h4>
+
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <label for="margenGeneralInput" class="font-bold text-brand-greenDark min-w-28">General (%)</label>
+                  <input type="number" id="margenGeneralInput" min="0" max="90" step="1"
+                         class="w-20 bg-white text-xs px-2.5 py-1.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+                  <button type="button" onclick="guardarMargenGeneral()"
+                          class="px-3 py-1.5 rounded-xl bg-brand-greenDark hover:bg-brand-greenAccent text-white text-xs font-bold transition-all">
+                    Guardar
+                  </button>
+                </div>
+
+                <div class="pt-2 border-t border-brand-pinkMuted/70 space-y-2">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-brand-greenAccent">Por categoría (vacío = usa el general)</p>
+                  <div id="margenesCategoriaLista" class="space-y-2"></div>
+                </div>
+
+                <p class="text-[11px] text-gray-500">
+                  Cambiar un margen no cambia ningún precio de la carta: solo los precios sugeridos. Los precios cambian cuando tocás Aplicar.
+                </p>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-brand-pinkLight text-brand-greenDark uppercase text-[10px] font-bold">
+                    <tr>
+                      <th class="p-3">Producto</th>
+                      <th class="p-3">Precio actual</th>
+                      <th class="p-3">Costo</th>
+                      <th class="p-3">Margen objetivo %</th>
+                      <th class="p-3">Precio de referencia</th>
+                      <th class="p-3">Margen real</th>
+                      <th class="p-3">Precio sugerido</th>
+                      <th class="p-3 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="costosTableBody" class="divide-y divide-brand-pinkLight">
+                    <tr><td colspan="8" class="p-3 text-gray-400">Cargando costos...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </details>
       </section>
 
       <!-- 2b. CAJA & VENTA MOSTRADOR -->
@@ -696,6 +757,10 @@
       const token = sessionStorage.getItem('hilda_admin_token');
       sessionStorage.removeItem('hilda_admin_token');
       sessionStorage.removeItem('hilda_user_data');
+      const costosSec = document.getElementById('costosSeccion');
+      if (costosSec) costosSec.open = false;
+      costosProductosPorId = {};
+      margenesCategoriaPorNombre = {};
       checkAdminSession();
       if (token) {
         try {
@@ -846,6 +911,10 @@
           </div>
         `).join('');
       } catch (e) { console.error(e); }
+      const costosSec = document.getElementById('costosSeccion');
+      if (costosSec && costosSec.open) {
+        await cargarCostosProductos();
+      }
       lucide.createIcons();
     }
 
@@ -880,6 +949,408 @@
           banner.classList.add('hidden');
         }
       } catch (e) { console.error('Error al cargar stock bajo:', e); }
+    }
+
+    // ===== COSTOS Y PRECIO SUGERIDO =====
+    let costosMargenPorDefecto = 70;
+    let costosProductosPorId = {};
+    let margenesCategoriaPorNombre = {};
+    const costosGuardandoPorId = {};
+
+    function formatearPesos(monto) {
+      return `$${Number(monto).toLocaleString('es-AR')}`;
+    }
+
+    function mostrarCostosSinPermiso() {
+      document.getElementById('costosPanel').classList.add('hidden');
+      document.getElementById('costosSinPermiso').classList.remove('hidden');
+    }
+
+    function alAlternarSeccionCostos(detailsEl) {
+      if (detailsEl && detailsEl.open) {
+        cargarCostosProductos();
+      }
+    }
+
+    function renderMargenRealHtml(item) {
+      if (item.margen_real === null || item.margen_real === undefined) {
+        return '<span class="text-gray-400">—</span>';
+      }
+      const cumple = item.margen_real >= item.margen_aplicado;
+      const color = cumple ? 'text-emerald-700' : 'text-rose-600';
+      const porcentaje = Number(item.margen_real).toLocaleString('es-AR', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1
+      });
+      return `<span class="font-bold ${color}">${porcentaje}%</span>`;
+    }
+
+    function renderMargenOrigenHtml(item) {
+      if (item.margen_origen === 'categoria') {
+        return '<div class="text-[10px] text-gray-400 mt-0.5">de la categoría</div>';
+      }
+      if (item.margen_origen === 'general') {
+        return '<div class="text-[10px] text-gray-400 mt-0.5">general</div>';
+      }
+      return '';
+    }
+
+    function renderPrecioSugeridoHtml(item) {
+      if (item.precio_sugerido === null || item.precio_sugerido === undefined) {
+        return '<span class="text-gray-400">—</span>';
+      }
+      let avisoHtml = '';
+      if (
+        item.aviso_referencia === true &&
+        item.diferencia_referencia !== null &&
+        item.diferencia_referencia !== undefined
+      ) {
+        const difTexto = Number(item.diferencia_referencia).toLocaleString('es-AR', {
+          maximumFractionDigits: 1
+        });
+        avisoHtml = ` <span class="inline-block ml-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${escapeHtml(difTexto)}% arriba de la referencia</span>`;
+      }
+      return `<span class="font-black text-brand-greenDark">${formatearPesos(item.precio_sugerido)}</span>${avisoHtml}`;
+    }
+
+    function renderBloqueMargenes(margenesData) {
+      costosMargenPorDefecto = margenesData.general;
+      document.getElementById('margenGeneralInput').value = costosMargenPorDefecto;
+      document.getElementById('costosExplicacionTexto').innerText =
+        `El margen es qué parte del precio es ganancia. Con ${costosMargenPorDefecto}%, de cada $1.000 que cobrás, $${(costosMargenPorDefecto * 10).toLocaleString('es-AR')} te quedan para cubrir sueldos, alquiler y ganancia.`;
+
+      const categorias = margenesData.categorias || [];
+      margenesCategoriaPorNombre = {};
+      categorias.forEach(c => { margenesCategoriaPorNombre[c.categoria] = c.margen; });
+
+      const cont = document.getElementById('margenesCategoriaLista');
+      if (!categorias.length) {
+        cont.innerHTML = '<p class="text-xs text-gray-400">Todavía no hay categorías con productos.</p>';
+        return;
+      }
+      cont.innerHTML = categorias.map(c => {
+        const margenVal = (c.margen !== null && c.margen !== undefined) ? c.margen : '';
+        const cantTexto = c.cantidad_productos === 1 ? '1 producto' : `${c.cantidad_productos} productos`;
+        return `
+          <div data-categoria="${escapeHtml(c.categoria)}" class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-semibold text-brand-greenDark min-w-28">
+              ${escapeHtml(c.categoria)}
+              <span class="text-[11px] font-normal text-gray-400">(${escapeHtml(cantTexto)})</span>
+            </span>
+            <input type="number" min="0" max="90" step="1"
+                   placeholder="${escapeHtml(costosMargenPorDefecto)}"
+                   value="${escapeHtml(margenVal)}"
+                   data-campo="margen_cat"
+                   class="w-20 bg-white text-xs px-2.5 py-1.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+            <button type="button" onclick="guardarMargenCategoriaFila(this)"
+                    class="px-3 py-1.5 rounded-xl bg-brand-greenLight hover:bg-brand-greenMuted text-brand-greenDark text-xs font-bold transition-all">
+              Guardar
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function guardarMargenGeneral() {
+      const input = document.getElementById('margenGeneralInput');
+      const raw = input.value.trim();
+      const margen = raw === '' ? NaN : Number(raw);
+      if (!Number.isInteger(margen) || margen < 0 || margen > 90) {
+        alert('El margen general tiene que ser un número entero entre 0 y 90.');
+        input.value = costosMargenPorDefecto;
+        return;
+      }
+      try {
+        const res = await adminFetch('/api/admin/margenes/general', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ margen })
+        });
+        if (res.status === 403) {
+          mostrarCostosSinPermiso();
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.detail || 'No se pudo guardar el margen general.');
+          input.value = costosMargenPorDefecto;
+          return;
+        }
+        await cargarCostosProductos();
+      } catch (e) {
+        alert('Error de conexión al guardar el margen general.');
+        input.value = costosMargenPorDefecto;
+      }
+    }
+
+    async function guardarMargenCategoriaFila(btnEl) {
+      const fila = btnEl.closest('[data-categoria]');
+      if (!fila) return;
+      const categoria = fila.dataset.categoria;
+      const input = fila.querySelector('input[data-campo="margen_cat"]');
+      const anterior = margenesCategoriaPorNombre[categoria];
+      const valorAnteriorStr = (anterior !== null && anterior !== undefined) ? anterior : '';
+
+      const raw = input.value.trim();
+      let margen = null;
+      if (raw !== '') {
+        const num = Number(raw);
+        if (!Number.isInteger(num) || num < 0 || num > 90) {
+          alert('El margen por categoría tiene que ser un número entero entre 0 y 90 (o vacío para usar el general).');
+          input.value = valorAnteriorStr;
+          return;
+        }
+        margen = num;
+      }
+
+      try {
+        const res = await adminFetch(`/api/admin/margenes/categoria/${encodeURIComponent(categoria)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ margen })
+        });
+        if (res.status === 403) {
+          mostrarCostosSinPermiso();
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.detail || 'No se pudo guardar el margen de la categoría.');
+          input.value = valorAnteriorStr;
+          return;
+        }
+        await cargarCostosProductos();
+      } catch (e) {
+        alert('Error de conexión al guardar el margen de la categoría.');
+        input.value = valorAnteriorStr;
+      }
+    }
+
+    function htmlFilaCosto(item) {
+      const costoVal = (item.costo !== null && item.costo !== undefined) ? item.costo : '';
+      const margenVal = (item.margen_objetivo !== null && item.margen_objetivo !== undefined) ? item.margen_objetivo : '';
+      const refVal = (item.precio_referencia !== null && item.precio_referencia !== undefined) ? item.precio_referencia : '';
+      const tieneSugerido = item.precio_sugerido !== null && item.precio_sugerido !== undefined;
+      return `
+        <tr data-producto-id="${escapeHtml(item.id)}" class="hover:bg-brand-pinkLight/30 transition-colors">
+          <td class="p-3">
+            <div class="font-bold text-brand-greenDark">${escapeHtml(item.nombre)}</div>
+            <div class="text-[10px] text-gray-400 uppercase">${escapeHtml(item.categoria)}</div>
+          </td>
+          <td class="p-3 font-black text-brand-pinkDark whitespace-nowrap" data-col="precio">${formatearPesos(item.precio)}</td>
+          <td class="p-3">
+            <input type="number" min="0" max="10000000" step="1" placeholder="0" value="${escapeHtml(costoVal)}"
+                   onchange="guardarCostoFila(this)"
+                   data-campo="costo"
+                   class="w-24 bg-white text-xs px-2.5 py-1.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+          </td>
+          <td class="p-3">
+            <input type="number" min="0" max="90" step="1" placeholder="${escapeHtml(item.margen_aplicado)}" value="${escapeHtml(margenVal)}"
+                   onchange="guardarCostoFila(this)"
+                   data-campo="margen"
+                   class="w-20 bg-white text-xs px-2.5 py-1.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+            <div data-col="margen_origen">${renderMargenOrigenHtml(item)}</div>
+          </td>
+          <td class="p-3">
+            <input type="number" min="0" max="10000000" step="1" placeholder="—" value="${escapeHtml(refVal)}"
+                   onchange="guardarCostoFila(this)"
+                   data-campo="referencia"
+                   class="w-24 bg-white text-xs px-2.5 py-1.5 rounded-xl border border-brand-pinkMuted focus:outline-none focus:border-brand-pinkAccent font-medium">
+          </td>
+          <td class="p-3 whitespace-nowrap" data-col="margen_real">${renderMargenRealHtml(item)}</td>
+          <td class="p-3 whitespace-nowrap" data-col="precio_sugerido">${renderPrecioSugeridoHtml(item)}</td>
+          <td class="p-3 text-right whitespace-nowrap">
+            <button type="button" onclick="aplicarPrecioSugeridoFila(this)" data-col="aplicar"
+                    ${tieneSugerido ? '' : 'disabled'}
+                    class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${tieneSugerido ? 'bg-brand-greenDark hover:bg-brand-greenAccent text-white' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}">
+              Aplicar
+            </button>
+          </td>
+        </tr>
+      `;
+    }
+
+    function actualizarFilaCostoEnDom(tr, item, forzarInputs = false) {
+      tr.querySelector('[data-col="precio"]').textContent = formatearPesos(item.precio);
+      tr.querySelector('[data-col="margen_real"]').innerHTML = renderMargenRealHtml(item);
+      tr.querySelector('[data-col="precio_sugerido"]').innerHTML = renderPrecioSugeridoHtml(item);
+      tr.querySelector('[data-col="margen_origen"]').innerHTML = renderMargenOrigenHtml(item);
+
+      const inputCosto = tr.querySelector('input[data-campo="costo"]');
+      if (inputCosto && (forzarInputs || document.activeElement !== inputCosto)) {
+        inputCosto.value = (item.costo !== null && item.costo !== undefined) ? item.costo : '';
+      }
+      const inputMargen = tr.querySelector('input[data-campo="margen"]');
+      if (inputMargen) {
+        inputMargen.placeholder = item.margen_aplicado;
+        if (forzarInputs || document.activeElement !== inputMargen) {
+          inputMargen.value = (item.margen_objetivo !== null && item.margen_objetivo !== undefined) ? item.margen_objetivo : '';
+        }
+      }
+      const inputRef = tr.querySelector('input[data-campo="referencia"]');
+      if (inputRef && (forzarInputs || document.activeElement !== inputRef)) {
+        inputRef.value = (item.precio_referencia !== null && item.precio_referencia !== undefined) ? item.precio_referencia : '';
+      }
+
+      const btnAplicar = tr.querySelector('[data-col="aplicar"]');
+      if (btnAplicar) {
+        const tieneSugerido = item.precio_sugerido !== null && item.precio_sugerido !== undefined;
+        btnAplicar.disabled = !tieneSugerido;
+        btnAplicar.className = `px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+          tieneSugerido
+            ? 'bg-brand-greenDark hover:bg-brand-greenAccent text-white'
+            : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+        }`;
+      }
+    }
+
+    async function cargarCostosProductos() {
+      const tbody = document.getElementById('costosTableBody');
+      try {
+        const [resMargenes, resCostos] = await Promise.all([
+          adminFetch('/api/admin/margenes'),
+          adminFetch('/api/admin/costos')
+        ]);
+        if (resMargenes.status === 403 || resCostos.status === 403) {
+          mostrarCostosSinPermiso();
+          return;
+        }
+        if (!resMargenes.ok || !resCostos.ok) {
+          tbody.innerHTML = '<tr><td colspan="8" class="p-3 text-rose-600">No se pudieron cargar los costos.</td></tr>';
+          return;
+        }
+        const [margenesData, data] = await Promise.all([resMargenes.json(), resCostos.json()]);
+        document.getElementById('costosSinPermiso').classList.add('hidden');
+        document.getElementById('costosPanel').classList.remove('hidden');
+
+        renderBloqueMargenes(margenesData);
+
+        const productos = data.productos || [];
+        costosProductosPorId = {};
+        productos.forEach(p => { costosProductosPorId[p.id] = p; });
+
+        if (!productos.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="p-3 text-gray-400">Todavía no hay productos cargados.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = productos.map(htmlFilaCosto).join('');
+      } catch (e) {
+        console.error('Error al cargar costos:', e);
+      }
+    }
+
+    function guardarCostoFila(inputEl) {
+      const tr = inputEl.closest('tr');
+      if (!tr) return;
+      const productoId = tr.dataset.productoId;
+      const anterior = costosProductosPorId[productoId];
+
+      const inputCosto = tr.querySelector('input[data-campo="costo"]');
+      const inputMargen = tr.querySelector('input[data-campo="margen"]');
+      const inputRef = tr.querySelector('input[data-campo="referencia"]');
+
+      const costoStr = inputCosto.value.trim();
+      const costo = costoStr === '' ? 0 : Number(costoStr);
+      if (!Number.isInteger(costo) || costo < 0 || costo > 10000000) {
+        alert('El costo tiene que ser un número entero entre 0 y 10.000.000.');
+        if (anterior) actualizarFilaCostoEnDom(tr, anterior, true);
+        return;
+      }
+
+      const margenStr = inputMargen.value.trim();
+      let margenObjetivo = null;
+      if (margenStr !== '') {
+        const margenNum = Number(margenStr);
+        if (!Number.isInteger(margenNum) || margenNum < 0 || margenNum > 90) {
+          alert('El margen objetivo tiene que ser un número entero entre 0 y 90.');
+          if (anterior) actualizarFilaCostoEnDom(tr, anterior, true);
+          return;
+        }
+        margenObjetivo = margenNum;
+      }
+
+      const refStr = inputRef.value.trim();
+      let precioReferencia = null;
+      if (refStr !== '') {
+        const refNum = Number(refStr);
+        if (!Number.isInteger(refNum) || refNum < 0 || refNum > 10000000) {
+          alert('El precio de referencia tiene que ser un número entero entre 0 y 10.000.000.');
+          if (anterior) actualizarFilaCostoEnDom(tr, anterior, true);
+          return;
+        }
+        precioReferencia = refNum;
+      }
+
+      // Guardamos la promesa en curso para que, si enseguida tocan "Aplicar",
+      // espere a que termine este guardado antes de leer el precio sugerido.
+      const promesa = (async () => {
+        try {
+          const res = await adminFetch(`/api/admin/costos/${encodeURIComponent(productoId)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              costo,
+              margen_objetivo: margenObjetivo,
+              precio_referencia: precioReferencia
+            })
+          });
+          if (res.status === 403) {
+            mostrarCostosSinPermiso();
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            alert(data.detail || 'No se pudo guardar el costo.');
+            if (anterior) actualizarFilaCostoEnDom(tr, anterior, true);
+            return;
+          }
+          costosProductosPorId[productoId] = data;
+          actualizarFilaCostoEnDom(tr, data);
+        } catch (e) {
+          alert('Error de conexión al guardar el costo.');
+          if (anterior) actualizarFilaCostoEnDom(tr, anterior, true);
+        } finally {
+          if (costosGuardandoPorId[productoId] === promesa) {
+            delete costosGuardandoPorId[productoId];
+          }
+        }
+      })();
+      costosGuardandoPorId[productoId] = promesa;
+    }
+
+    async function aplicarPrecioSugeridoFila(btnEl) {
+      const tr = btnEl.closest('tr');
+      if (!tr) return;
+      const productoId = tr.dataset.productoId;
+      if (costosGuardandoPorId[productoId]) {
+        await costosGuardandoPorId[productoId];
+      }
+      const item = costosProductosPorId[productoId];
+      if (!item || item.precio_sugerido === null || item.precio_sugerido === undefined) {
+        alert('Cargá el costo antes de aplicar el precio sugerido.');
+        return;
+      }
+
+      const mensaje = `¿Cambiar el precio de ${item.nombre} de ${formatearPesos(item.precio)} a ${formatearPesos(item.precio_sugerido)}?`;
+      if (!confirm(mensaje)) return;
+
+      try {
+        const res = await adminFetch(`/api/admin/costos/${encodeURIComponent(productoId)}/aplicar`, {
+          method: 'POST'
+        });
+        if (res.status === 403) {
+          mostrarCostosSinPermiso();
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.detail || 'No se pudo aplicar el precio sugerido.');
+          return;
+        }
+        await loadAdminProducts();
+      } catch (e) {
+        alert('Error de conexión al aplicar el precio sugerido.');
+      }
     }
 
     // ===== CAJA & VENTA MOSTRADOR =====

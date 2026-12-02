@@ -12,6 +12,16 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_NAME = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "hilda_cafecito.db"))
 PASSWORD_DESARROLLO_DEFAULT = "hilda-local-2026"
 
+# Márgenes objetivo iniciales sugeridos para las categorías del menú.
+# Se siembran con INSERT OR IGNORE al arrancar; si el dueño cambia uno o lo
+# deja en NULL (para heredar el margen general), los arranques siguientes no lo pisan.
+MARGENES_CATEGORIA_INICIALES = {
+    "cafes": 80,
+    "frios": 75,
+    "dulce": 68,
+    "salado": 62,
+}
+
 def get_db():
     conn = sqlite3.connect(DB_NAME)
     conn.row_factory = sqlite3.Row
@@ -54,9 +64,14 @@ def migrar_columnas_faltantes(conn):
             "stock_actual": "INTEGER DEFAULT 0",
             "stock_minimo": "INTEGER DEFAULT 5",
         },
+        "costos_productos": {
+            "precio_referencia": "INTEGER",
+        },
     }
     for tabla, columnas in columnas_esperadas.items():
         existentes = {fila["name"] for fila in conn.execute(f"PRAGMA table_info({tabla})")}
+        if not existentes:
+            continue
         for columna, definicion in columnas.items():
             if columna not in existentes:
                 try:
@@ -252,6 +267,52 @@ def crear_tablas():
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
     """)
+
+    # 11. COSTOS DE PRODUCTOS (tabla aparte, no columnas en productos)
+    # GET /api/productos es público (lo usa el menú de los clientes) y devuelve
+    # p.*. Si el costo estuviera en productos, cualquiera vería cuánto cuesta
+    # hacer cada ítem. En una tabla aparte, el menú público no cambia y los
+    # costos solo salen por endpoints protegidos del panel.
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS costos_productos (
+        producto_id TEXT PRIMARY KEY,
+        costo INTEGER NOT NULL DEFAULT 0,
+        margen_objetivo INTEGER,          -- NULL = usar el margen de la categoría o el general
+        precio_referencia INTEGER,        -- NULL = sin precio de referencia cargado
+        actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE
+    );
+    """)
+
+    # 12. CONFIGURACIÓN DEL NEGOCIO
+    # Tabla clave-valor para ajustes que se editan desde el panel (como el
+    # margen objetivo general), evitando crear una tabla nueva por cada ajuste.
+    # No sembramos filas acá: si falta una clave, la app usa su constante de respaldo.
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS configuracion (
+        clave TEXT PRIMARY KEY,
+        valor TEXT NOT NULL,
+        actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
+    # 13. MÁRGENES OBJETIVO POR CATEGORÍA
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS margenes_categoria (
+        categoria TEXT PRIMARY KEY,
+        margen INTEGER,                   -- NULL = usar el margen general
+        actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
+    # INSERT OR IGNORE no pisa un margen que ya se editó desde el panel.
+    # Además, para "sacarle" el margen a una categoría guardamos margen = NULL
+    # en vez de borrar la fila, así el próximo arranque no vuelve a cargarlo.
+    for categoria, margen in MARGENES_CATEGORIA_INICIALES.items():
+        cursor.execute(
+            "INSERT OR IGNORE INTO margenes_categoria (categoria, margen) VALUES (?, ?)",
+            (categoria, margen),
+        )
 
     # Creamos el Superadmin inicial por defecto
     pwd_superadmin_default = os.environ.get("ADMIN_SEED_PASSWORD") or PASSWORD_DESARROLLO_DEFAULT

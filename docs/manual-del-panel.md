@@ -69,6 +69,22 @@ En **Catálogo & Stock (ABM)**:
 - En ventas, el sistema descuenta el stock de los productos que lo controlan. Al cancelar un pedido, devuelve esas unidades.
 - Los botones de edición y eliminación permiten mantener actualizado el catálogo. Revisá el producto antes de eliminarlo.
 
+### Costos y precio sugerido
+
+Debajo de la grilla de productos encontrás la sección desplegable **Costos y precio sugerido** (solo visible para quienes tienen permiso de precios). Sirve para controlar cuánto se gana con cada producto y detectar rápido cuando el precio quedó atrasado.
+
+- **Qué es el margen:** es qué porcentaje del **precio final** es ganancia (después de restar el costo de los insumos). Por ejemplo, si un café cuesta $1.200 hacerlo y buscás un margen del 70%, el precio sugerido es $4.000 (`1.200 / 0,30`): de esos $4.000, el 70% ($2.800) queda para cubrir sueldos, alquiler y ganancia. El sistema redondea el precio sugerido hacia arriba al múltiplo de $100 para no quedar debajo del objetivo.
+- **Herencia de márgenes (producto → categoría → general):** cada producto toma el primer margen definido en ese orden. Por ejemplo, un café sin margen propio hereda el de su categoría (`cafes`, 80%); si le cargás un margen propio de 65%, usa ese 65%; y si dejás vacía también la categoría `cafes`, hereda el margen general configurado arriba. Debajo del campo **Margen objetivo %** se indica si el valor viene `de la categoría` o es `general`.
+- **Márgenes iniciales por categoría:** arriba de la tabla podés editar el margen general y el de cada categoría (cambiar un margen solo recalcula los precios sugeridos, nunca toca la carta hasta que toques **Aplicar**). Los valores iniciales sugeridos son:
+  - **cafes (80%):** el insumo (café, leche, vaso) representa una parte chica del precio.
+  - **frios (75%):** bebidas preparadas, que llevan un poco más de insumo que un café (hielo, jarabes, chocolate).
+  - **dulce (68%):** pensado para pastelería hecha en Hilda.
+  - **salado (62%):** comida, con más costo de insumos y mano de obra.
+  - **Productos de reventa** (lo que se compra hecho y se vende igual, como un alfajor o una gaseosa): conviene cargarles un margen propio por producto, alrededor de **45%**.
+- **Cómo cargar el costo y el precio de referencia:** desplegá la sección, escribí el costo por unidad en **Costo**, el **Margen objetivo %** si querés uno distinto al heredado, y opcionalmente un **Precio de referencia** (mirando lo que cobra la competencia). Al salir del campo se guarda automáticamente y se recalculan el margen real y el precio sugerido.
+- **Qué significa el rojo y el aviso en ámbar:** cuando el **Margen real** aparece en rojo, el precio actual está rindiendo por debajo del margen objetivo de ese producto; en verde, lo cumple o supera. Si el precio sugerido queda más de 15% por encima del **Precio de referencia**, aparece un aviso en ámbar: en ese caso tenés tres caminos posibles — bajar el costo (otro proveedor u otra receta), aceptar un margen menor para ese producto, o diferenciarlo (presentación, tamaño) para justificar el precio.
+- **Aplicar precio sugerido:** el botón **Aplicar** pide confirmación y cambia el precio del producto en la carta al instante, tanto en el panel como en el menú público.
+
 ## Promociones
 
 En **Promos del Día / Mes**, elegí **Nueva Promoción** para cargar título, descripción y etiqueta. Desde la tarjeta podés activarla o pausarla. Solo las promociones activas se muestran en el menú público.

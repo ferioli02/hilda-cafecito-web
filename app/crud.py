@@ -1,7 +1,10 @@
 import os
 import secrets
 import json
-from app.database import get_db, hash_pass, verificar_password, es_hash_sha256_sin_salt
+from app.database import (
+    get_db, hash_pass, verificar_password, es_hash_sha256_sin_salt,
+    MARGENES_CATEGORIA_INICIALES,
+)
 from app.schemas import (
     EmpleadoCreateSchema, EmpleadoPermisosUpdate, ProductoCreate, ProductoUpdate,
     PedidoCreateSchema, UsuarioRegistro, OpinionCreateSchema, OpinionRespuestaSchema, PromoCreateSchema
@@ -875,3 +878,243 @@ def validar_mesa_token(numero: str, token: str):
     ).fetchone()
     conn.close()
     return dict(fila) if fila else None
+
+# --- COSTOS Y PRECIO SUGERIDO ---
+# Respaldo usado cuando ni el producto, ni su categoría, ni la tabla
+# configuracion tienen un margen objetivo cargado (o el valor guardado es inválido).
+MARGEN_OBJETIVO_POR_DEFECTO = 70
+REDONDEO_PRECIO_SUGERIDO = 100
+# Si el precio sugerido supera al precio de referencia en más de este porcentaje,
+# el panel muestra un aviso para revisar costo, margen o diferenciación.
+UMBRAL_AVISO_REFERENCIA = 15
+CLAVE_MARGEN_GENERAL = "margen_objetivo_por_defecto"
+
+def calcular_precio_sugerido(costo: int, margen: int) -> int:
+    """Calcula el precio en pesos enteros necesario para cumplir el margen
+    objetivo (ganancia sobre el precio final) y lo redondea hacia arriba al
+    múltiplo de REDONDEO_PRECIO_SUGERIDO para no quedar por debajo del margen."""
+    if margen < 0 or margen > 90:
+        raise ValueError("El margen objetivo debe estar entre 0 y 90.")
+    if costo <= 0:
+        return 0
+    # Usamos división entera con techo (-(-a // b)) en vez de float para no
+    # perder precisión en los pesos y evitar sorpresas de punto flotante.
+    sin_redondeo = -(-(costo * 100) // (100 - margen))
+    return -(-sin_redondeo // REDONDEO_PRECIO_SUGERIDO) * REDONDEO_PRECIO_SUGERIDO
+
+def calcular_margen_real(precio: int, costo: int) -> float | None:
+    """Devuelve qué porcentaje del precio actual es ganancia, con un decimal.
+    Si el precio es 0 o no hay costo cargado, devuelve None en vez de inventar un 100%."""
+    if precio <= 0 or costo is None or costo <= 0:
+        return None
+    return round((precio - costo) * 100 / precio, 1)
+
+def obtener_margen_general(conn=None) -> int:
+    """Lee el margen general editable desde configuracion. Si falta o no es un
+    entero entre 0 y 90, devuelve la constante de respaldo."""
+    cerrar = conn is None
+    if cerrar:
+        conn = get_db()
+    try:
+        fila = conn.execute(
+            "SELECT valor FROM configuracion WHERE clave = ?",
+            (CLAVE_MARGEN_GENERAL,),
+        ).fetchone()
+    finally:
+        if cerrar:
+            conn.close()
+    if not fila:
+        return MARGEN_OBJETIVO_POR_DEFECTO
+    try:
+        valor = int(fila["valor"])
+    except (TypeError, ValueError):
+        return MARGEN_OBJETIVO_POR_DEFECTO
+    if valor < 0 or valor > 90:
+        return MARGEN_OBJETIVO_POR_DEFECTO
+    return valor
+
+def guardar_margen_general(margen: int) -> int:
+    if margen < 0 or margen > 90:
+        raise ValueError("El margen objetivo debe estar entre 0 y 90.")
+    conn = get_db()
+    conn.execute("""
+        INSERT INTO configuracion (clave, valor, actualizado_en)
+        VALUES (?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(clave) DO UPDATE SET
+            valor = excluded.valor,
+            actualizado_en = CURRENT_TIMESTAMP
+    """, (CLAVE_MARGEN_GENERAL, str(margen)))
+    conn.commit()
+    resultado = obtener_margen_general(conn)
+    conn.close()
+    return resultado
+
+def listar_margenes_categoria():
+    conn = get_db()
+    # Partimos de las categorías reales que existen en productos para mostrar
+    # también cualquier categoría nueva creada desde el panel, aunque todavía no
+    # tenga fila propia en margenes_categoria.
+    filas = conn.execute("""
+        SELECT p.categoria, mc.margen, COUNT(*) AS cantidad_productos
+        FROM productos p
+        LEFT JOIN margenes_categoria mc ON mc.categoria = p.categoria
+        GROUP BY p.categoria
+        ORDER BY p.categoria ASC
+    """).fetchall()
+    conn.close()
+    return [dict(f) for f in filas]
+
+def guardar_margen_categoria(categoria: str, margen: int | None):
+    if margen is not None and (margen < 0 or margen > 90):
+        raise ValueError("El margen objetivo debe estar entre 0 y 90.")
+    conn = get_db()
+    existe = conn.execute(
+        "SELECT COUNT(*) AS cantidad_productos FROM productos WHERE categoria = ?",
+        (categoria,),
+    ).fetchone()
+    if not existe or existe["cantidad_productos"] == 0:
+        conn.close()
+        return None
+    # Guardamos NULL en vez de borrar la fila cuando se vacía el margen de una
+    # categoría: así el INSERT OR IGNORE del arranque no vuelve a sembrarla.
+    conn.execute("""
+        INSERT INTO margenes_categoria (categoria, margen, actualizado_en)
+        VALUES (?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(categoria) DO UPDATE SET
+            margen = excluded.margen,
+            actualizado_en = CURRENT_TIMESTAMP
+    """, (categoria, margen))
+    conn.commit()
+    fila = conn.execute("""
+        SELECT p.categoria, mc.margen, COUNT(*) AS cantidad_productos
+        FROM productos p
+        LEFT JOIN margenes_categoria mc ON mc.categoria = p.categoria
+        WHERE p.categoria = ?
+        GROUP BY p.categoria
+    """, (categoria,)).fetchone()
+    conn.close()
+    return dict(fila) if fila else None
+
+def _armar_fila_costo(fila, margen_general: int) -> dict:
+    d = dict(fila)
+    costo = d["costo"]
+    margen_objetivo = d["margen_objetivo"]
+    margen_categoria = d["margen_categoria"]
+
+    # Herencia de lo más específico a lo más general: producto -> categoría -> general.
+    if margen_objetivo is not None:
+        margen_aplicado = margen_objetivo
+        margen_origen = "producto"
+    elif margen_categoria is not None:
+        margen_aplicado = margen_categoria
+        margen_origen = "categoria"
+    else:
+        margen_aplicado = margen_general
+        margen_origen = "general"
+
+    tiene_costo = costo is not None and costo > 0
+    precio_sugerido = (
+        calcular_precio_sugerido(costo, margen_aplicado) if tiene_costo else None
+    )
+
+    d["margen_aplicado"] = margen_aplicado
+    d["margen_origen"] = margen_origen
+    d["precio_sugerido"] = precio_sugerido
+    d["margen_real"] = (
+        calcular_margen_real(d["precio"], costo) if tiene_costo else None
+    )
+
+    precio_referencia = d["precio_referencia"]
+    if (
+        precio_sugerido is not None
+        and precio_referencia is not None
+        and precio_referencia > 0
+    ):
+        diferencia = round(
+            (precio_sugerido - precio_referencia) * 100 / precio_referencia, 1
+        )
+        d["diferencia_referencia"] = diferencia
+        d["aviso_referencia"] = diferencia > UMBRAL_AVISO_REFERENCIA
+    else:
+        d["diferencia_referencia"] = None
+        d["aviso_referencia"] = None
+    return d
+
+def _obtener_costo_producto(conn, producto_id: str, margen_general: int):
+    fila = conn.execute("""
+        SELECT p.id, p.nombre, p.categoria, p.precio,
+               cp.costo, cp.margen_objetivo, cp.precio_referencia,
+               mc.margen AS margen_categoria
+        FROM productos p
+        LEFT JOIN costos_productos cp ON cp.producto_id = p.id
+        LEFT JOIN margenes_categoria mc ON mc.categoria = p.categoria
+        WHERE p.id = ?
+    """, (producto_id,)).fetchone()
+    return _armar_fila_costo(fila, margen_general) if fila else None
+
+def listar_costos_productos():
+    conn = get_db()
+    margen_general = obtener_margen_general(conn)
+    # LEFT JOIN para incluir también los productos sin costo cargado y traer el
+    # margen de su categoría si tiene uno configurado.
+    filas = conn.execute("""
+        SELECT p.id, p.nombre, p.categoria, p.precio,
+               cp.costo, cp.margen_objetivo, cp.precio_referencia,
+               mc.margen AS margen_categoria
+        FROM productos p
+        LEFT JOIN costos_productos cp ON cp.producto_id = p.id
+        LEFT JOIN margenes_categoria mc ON mc.categoria = p.categoria
+        ORDER BY p.categoria ASC, p.nombre ASC
+    """).fetchall()
+    conn.close()
+    return [_armar_fila_costo(f, margen_general) for f in filas]
+
+def guardar_costo_producto(
+    producto_id: str,
+    costo: int,
+    margen_objetivo: int | None,
+    precio_referencia: int | None = None,
+):
+    conn = get_db()
+    existe = conn.execute("SELECT id FROM productos WHERE id = ?", (producto_id,)).fetchone()
+    if not existe:
+        conn.close()
+        return None
+    # Upsert: crea la fila la primera vez y la actualiza las siguientes para
+    # mantener siempre un único registro de costo por producto.
+    conn.execute("""
+        INSERT INTO costos_productos (producto_id, costo, margen_objetivo, precio_referencia, actualizado_en)
+        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(producto_id) DO UPDATE SET
+            costo = excluded.costo,
+            margen_objetivo = excluded.margen_objetivo,
+            precio_referencia = excluded.precio_referencia,
+            actualizado_en = CURRENT_TIMESTAMP
+    """, (producto_id, costo, margen_objetivo, precio_referencia))
+    conn.commit()
+    margen_general = obtener_margen_general(conn)
+    resultado = _obtener_costo_producto(conn, producto_id, margen_general)
+    conn.close()
+    return resultado
+
+def aplicar_precio_sugerido(producto_id: str):
+    conn = get_db()
+    margen_general = obtener_margen_general(conn)
+    fila = _obtener_costo_producto(conn, producto_id, margen_general)
+    if not fila:
+        conn.close()
+        return None
+    if fila["costo"] is None or fila["costo"] <= 0:
+        conn.close()
+        raise ValueError("Cargá el costo antes de aplicar el precio sugerido.")
+    # El precio sugerido se calcula en el servidor a partir del costo y el
+    # margen heredado (producto -> categoría -> general) guardados en la base.
+    nuevo_precio = calcular_precio_sugerido(fila["costo"], fila["margen_aplicado"])
+    conn.execute(
+        "UPDATE productos SET precio = ? WHERE id = ?",
+        (nuevo_precio, producto_id),
+    )
+    conn.commit()
+    resultado = _obtener_costo_producto(conn, producto_id, margen_general)
+    conn.close()
+    return resultado

@@ -153,3 +153,16 @@ class VerificarPagoMesaSchema(CheckoutProMesaSchema):
         if isinstance(valor, str):
             return valor.strip()
         return valor
+
+# --- 9. COSTOS Y PRECIO SUGERIDO ---
+class CostoProductoUpdate(BaseModel):
+    costo: int = Field(..., ge=0, le=10_000_000)
+    # Tope de 90%: más arriba da precios absurdos y 100% dividiría por cero.
+    margen_objetivo: Optional[int] = Field(default=None, ge=0, le=90)
+    precio_referencia: Optional[int] = Field(default=None, ge=0, le=10_000_000)
+
+class MargenGeneralUpdate(BaseModel):
+    margen: int = Field(..., ge=0, le=90)
+
+class MargenCategoriaUpdate(BaseModel):
+    margen: Optional[int] = Field(default=None, ge=0, le=90)

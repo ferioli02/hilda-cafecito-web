@@ -16,7 +16,8 @@ from app.schemas import (
     PedidoCreateSchema, UsuarioRegistro, UsuarioLogin,
     OpinionCreateSchema, OpinionRespuestaSchema, OpinionToggleSchema, PromoCreateSchema,
     CerrarCajaSchema, MesaCreateSchema, PedidoEstadoUpdateSchema,
-    CheckoutProMesaSchema, VerificarPagoMesaSchema
+    CheckoutProMesaSchema, VerificarPagoMesaSchema, CostoProductoUpdate,
+    MargenGeneralUpdate, MargenCategoriaUpdate
 )
 from app import crud, mp_qr, mp_checkout, mp_webhooks
 from app.rate_limit import limitar
@@ -95,6 +96,17 @@ def obtener_empleado_actual(authorization: str = Header(None)):
     empleado = crud.obtener_empleado_por_token(token)
     if not empleado:
         raise HTTPException(status_code=401, detail="Sesión inválida o expirada")
+    return empleado
+
+def requerir_permiso_precios(empleado: dict = Depends(obtener_empleado_actual)):
+    # Los costos y márgenes son información sensible del negocio: no alcanza con
+    # estar logueado en el panel (un barista que solo pausa stock no debería
+    # ver cuánto cuesta cada producto ni cambiar precios).
+    if empleado.get("rol") != "superadmin" and empleado.get("permiso_precios") != 1:
+        raise HTTPException(
+            status_code=403,
+            detail="No tenés permiso para ver costos y precios",
+        )
     return empleado
 
 # --- VISTAS HTML ---
@@ -197,6 +209,56 @@ def ajustar_stock_actual(producto_id: str, payload: AjustarStockActualSchema):
 @app.get("/api/admin/stock-bajo", dependencies=[Depends(obtener_empleado_actual)])
 def stock_bajo():
     return crud.listar_stock_bajo()
+
+# --- COSTOS Y PRECIO SUGERIDO ---
+@app.get("/api/admin/costos", dependencies=[Depends(requerir_permiso_precios)])
+def listar_costos():
+    return {
+        "margen_por_defecto": crud.obtener_margen_general(),
+        "productos": crud.listar_costos_productos(),
+    }
+
+@app.put("/api/admin/costos/{producto_id}", dependencies=[Depends(requerir_permiso_precios)])
+def guardar_costo(producto_id: str, payload: CostoProductoUpdate):
+    fila = crud.guardar_costo_producto(
+        producto_id, payload.costo, payload.margen_objetivo, payload.precio_referencia
+    )
+    if not fila:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return fila
+
+@app.post("/api/admin/costos/{producto_id}/aplicar", dependencies=[Depends(requerir_permiso_precios)])
+def aplicar_precio_sugerido(producto_id: str):
+    # No recibe ningún precio del navegador: el monto se calcula siempre en el
+    # servidor con el costo y el margen heredado guardados en la base.
+    try:
+        fila = crud.aplicar_precio_sugerido(producto_id)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    if not fila:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return fila
+
+# Rutas separadas bajo /api/admin/margenes (y no debajo de /api/admin/costos/...)
+# para que PUT /api/admin/costos/{producto_id} no capture las rutas de márgenes.
+@app.get("/api/admin/margenes", dependencies=[Depends(requerir_permiso_precios)])
+def listar_margenes():
+    return {
+        "general": crud.obtener_margen_general(),
+        "categorias": crud.listar_margenes_categoria(),
+    }
+
+@app.put("/api/admin/margenes/general", dependencies=[Depends(requerir_permiso_precios)])
+def actualizar_margen_general(payload: MargenGeneralUpdate):
+    margen = crud.guardar_margen_general(payload.margen)
+    return {"general": margen}
+
+@app.put("/api/admin/margenes/categoria/{categoria}", dependencies=[Depends(requerir_permiso_precios)])
+def actualizar_margen_categoria(categoria: str, payload: MargenCategoriaUpdate):
+    fila = crud.guardar_margen_categoria(categoria, payload.margen)
+    if not fila:
+        raise HTTPException(status_code=404, detail="Categoría no encontrada")
+    return fila
 
 # --- PEDIDOS & COMANDAS ---
 @app.post("/api/pedidos", status_code=status.HTTP_201_CREATED)

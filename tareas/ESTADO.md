@@ -1,6 +1,6 @@
 # Estado del proyecto (para retomar en una conversación nueva)
 
-Última actualización: 1 de diciembre de 2026, por Claude.
+Última actualización: 2 de diciembre de 2026, por Claude.
 
 ## Cómo trabajamos
 
@@ -15,8 +15,9 @@
 - Pantalla de Pedidos con pitido y notificación, estados y cancelación que devuelve el stock (T07, T08).
 - Menú de mesa sin WhatsApp (T09) y QR de mesas con la dirección pública si está `APP_URL` (T06).
 - App publicada en Railway (proyecto `overflowing-spirit`, servicio `hilda-cafecito-web`, volumen en `/data`), dominio `hildacafecito.com.ar` vía Cloudflare.
-
 - Pagar desde la mesa con Checkout Pro (T03), Railway firme (T10), webhooks de Mercado Pago con firma (T11), imprimir los QR de las mesas (T12), README y `docs/` (T13), y las correcciones de la auditoría (T14): auditadas el 1/12/2026.
+- Precio sugerido por producto (T15, Antigravity): tabla `costos_productos` aparte (el costo no sale en el menú público), endpoints `/api/admin/costos` solo para superadmin o con permiso de precios, y sección "Costos y precio sugerido" en Catálogo & Stock. Auditada el 1/12/2026. Supuestos: costo cargado a mano y precio final sin IVA ni comisión.
+- Márgenes editables y precio de referencia (T15b, Antigravity): margen general (tabla `configuracion`) y por categoría (tabla `margenes_categoria`, arranca con cafes 80, frios 75, dulce 68, salado 62) editables desde el panel. Cada producto usa su margen propio, si no el de su categoría, si no el general. Precio de referencia de la competencia por producto, con aviso si el sugerido lo supera en más de 15%. Auditada el 2/12/2026.
 - El PRD con lo que falta está en el doc "Hilda Cafecito — Auditoría y Plan de Mejoras", pestaña "PRD y Backlog".
 
 ## Datos de Mercado Pago (cuenta de PRUEBA)

@@ -1,0 +1,23 @@
+grupo,adicional,precio_extra,nota
+bebidas,Extra shot espresso,1000,
+bebidas,Leche de almendras,500,
+bebidas,Leche entera,0,
+bebidas,Leche descremada,0,
+bebidas,Leche deslactosada,0,
+bebidas,Dulce de leche,0,
+bebidas,Chocolate,0,
+bebidas,Caramelo,0,
+bebidas,Vainilla,0,
+bebidas,Pistacho,0,
+bebidas,Avellana,0,
+salado,Huevo,750,
+salado,Tomate,250,En Bistrosoft figura como "Tomete"
+salado,Jamón,1000,
+salado,Queso,1000,
+salado,Palta,2500,
+salado,Dip de queso,500,
+salado,Dip de mermelada,500,En Bistrosoft figura como "Dio mermelada"
+dulce,Dip de queso,500,
+dulce,Dip de mermelada,500,
+todos,Take away,0,En la app esto ya es el tipo de pedido (take-away o mesa)
+todos,Mesa,0,En la app esto ya es el tipo de pedido (take-away o mesa)

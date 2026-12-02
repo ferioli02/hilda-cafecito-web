@@ -1,6 +1,6 @@
 # Estado del proyecto (para retomar en una conversación nueva)
 
-Última actualización: 2 de diciembre de 2026, por Claude.
+Última actualización: 2 de diciembre de 2026 (tarde), por Claude.
 
 ## Cómo trabajamos
 
@@ -31,6 +31,21 @@
 
 - Mesas: se paga desde el celular con **Checkout Pro**, **después de pedir** (ficha T03).
 - Hosting: **Railway**, con un volumen para la base SQLite. Dominio `hildacafecito.com.ar` (NIC.ar). Hay que configurar `TZ=America/Argentina/Buenos_Aires`.
+
+## En curso: mejoras de organización (T16 a T21)
+
+Lucio eligió hacer las cinco mejoras de la revisión de arquitectura (2/12/2026). Se reparten para que nadie toque los archivos de otro al mismo tiempo:
+
+| Ficha | Quién | Archivos | Cuándo arranca |
+|---|---|---|---|
+| T16 carta de Bistrosoft | Antigravity | `app/importar_carta.py`, `docs/manual-del-panel.md` | en curso |
+| T17 permisos en el servidor (urgente) | Antigravity | `app/main.py`, `app/schemas.py`, `templates/admin.html` | al terminar la T16 |
+| T18 pruebas automáticas | Claude | `tests/unit/` | hecha el 2/12 (34 pruebas OK), falta commitear |
+| T19 cobros en un solo lugar | Antigravity | `app/main.py`, `app/mp_*.py`, `app/cobros.py`, `app/mp_cliente.py` | después de la T17 y la T18 |
+| T20 conexiones y stock de a uno | Copilot | `app/database.py`, `app/crud.py` | ya |
+| T21 panel en partes y versiones fijas | Copilot | `templates/`, `static/`, una línea de `app/main.py` | al final, después de T17, T19 y T20 |
+
+Cada ficha se audita antes del commit, como siempre.
 
 ## Pendiente
 

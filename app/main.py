@@ -98,14 +98,35 @@ def obtener_empleado_actual(authorization: str = Header(None)):
         raise HTTPException(status_code=401, detail="Sesión inválida o expirada")
     return empleado
 
-def requerir_permiso_precios(empleado: dict = Depends(obtener_empleado_actual)):
-    # Los costos y márgenes son información sensible del negocio: no alcanza con
-    # estar logueado en el panel (un barista que solo pausa stock no debería
-    # ver cuánto cuesta cada producto ni cambiar precios).
-    if empleado.get("rol") != "superadmin" and empleado.get("permiso_precios") != 1:
+PERMISOS_EMPLEADO = {"permiso_stock", "permiso_precios", "permiso_metricas", "permiso_resenas"}
+
+MENSAJES_SIN_PERMISO = {
+    "permiso_stock": "No tenés permiso para modificar el stock",
+    "permiso_precios": "No tenés permiso para cambiar precios ni el catálogo",
+    "permiso_metricas": "No tenés permiso para ver las métricas",
+    "permiso_resenas": "No tenés permiso para moderar reseñas",
+}
+
+def requerir_permiso(nombre: str, mensaje: str | None = None):
+    # Usamos una fábrica en vez de repetir la misma validación en cada función:
+    # hay una sola regla (superadmin o permiso en 1) y el permiso requerido queda
+    # declarado en la propia línea del @app..., así se ve de un vistazo quién puede qué.
+    if nombre not in PERMISOS_EMPLEADO:
+        raise ValueError(f"Permiso desconocido: {nombre}")  # error de programación, salta al arrancar
+    detalle = mensaje or MENSAJES_SIN_PERMISO[nombre]
+
+    def _dependencia(empleado: dict = Depends(obtener_empleado_actual)):
+        if empleado.get("rol") != "superadmin" and empleado.get(nombre) != 1:
+            raise HTTPException(status_code=403, detail=detalle)
+        return empleado
+
+    return _dependencia
+
+def requerir_superadmin(empleado: dict = Depends(obtener_empleado_actual)):
+    if empleado.get("rol") != "superadmin":
         raise HTTPException(
             status_code=403,
-            detail="No tenés permiso para ver costos y precios",
+            detail="Solo el superadmin puede realizar esta acción",
         )
     return empleado
 
@@ -150,25 +171,25 @@ def logout_empleado(authorization: str = Header(None)):
         crud.eliminar_sesion(authorization.split(" ", 1)[1])
     return {"status": "ok"}
 
-@app.get("/api/empleados", dependencies=[Depends(obtener_empleado_actual)])
+@app.get("/api/empleados", dependencies=[Depends(requerir_superadmin)])
 def listar_equipo():
     return crud.listar_empleados()
 
-@app.post("/api/empleados", status_code=status.HTTP_201_CREATED, dependencies=[Depends(obtener_empleado_actual)])
+@app.post("/api/empleados", status_code=status.HTTP_201_CREATED, dependencies=[Depends(requerir_superadmin)])
 def agregar_empleado(emp: EmpleadoCreateSchema):
     nuevo = crud.crear_empleado(emp)
     if not nuevo:
         raise HTTPException(status_code=400, detail="El nombre de usuario ya está en uso")
     return nuevo
 
-@app.patch("/api/empleados/{empleado_id}/permisos", dependencies=[Depends(obtener_empleado_actual)])
+@app.patch("/api/empleados/{empleado_id}/permisos", dependencies=[Depends(requerir_superadmin)])
 def modificar_permisos_empleado(empleado_id: int, permisos: EmpleadoPermisosUpdate):
     emp = crud.actualizar_permisos_empleado(empleado_id, permisos)
     if not emp:
         raise HTTPException(status_code=404, detail="Empleado no encontrado o sin cambios para aplicar")
     return emp
 
-@app.delete("/api/empleados/{empleado_id}", dependencies=[Depends(obtener_empleado_actual)])
+@app.delete("/api/empleados/{empleado_id}", dependencies=[Depends(requerir_superadmin)])
 def borrar_empleado(empleado_id: int):
     ok = crud.eliminar_empleado(empleado_id)
     if not ok:
@@ -180,45 +201,47 @@ def borrar_empleado(empleado_id: int):
 def listar_productos(solo_disponibles: bool = False):
     return crud.listar_productos(solo_disponibles=solo_disponibles)
 
-@app.post("/api/productos", status_code=status.HTTP_201_CREATED, dependencies=[Depends(obtener_empleado_actual)])
+@app.post("/api/productos", status_code=status.HTTP_201_CREATED, dependencies=[Depends(requerir_permiso("permiso_precios"))])
 def crear_producto(p: ProductoCreate):
     return crud.crear_producto(p)
 
-@app.put("/api/productos/{producto_id}", dependencies=[Depends(obtener_empleado_actual)])
+@app.put("/api/productos/{producto_id}", dependencies=[Depends(requerir_permiso("permiso_precios"))])
 def modificar_producto(producto_id: str, p: ProductoUpdate):
     prod = crud.actualizar_producto(producto_id, p)
     if not prod:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     return prod
 
-@app.delete("/api/productos/{producto_id}", dependencies=[Depends(obtener_empleado_actual)])
+@app.delete("/api/productos/{producto_id}", dependencies=[Depends(requerir_permiso("permiso_precios"))])
 def borrar_producto(producto_id: str):
     return crud.eliminar_producto(producto_id)
 
-@app.patch("/api/productos/{producto_id}/stock", dependencies=[Depends(obtener_empleado_actual)])
+@app.patch("/api/productos/{producto_id}/stock", dependencies=[Depends(requerir_permiso("permiso_stock"))])
 def cambiar_stock(producto_id: str, payload: CambiarStockSchema):
     return crud.actualizar_stock_producto(producto_id, payload.disponible)
 
-@app.patch("/api/productos/{producto_id}/stock-actual", dependencies=[Depends(obtener_empleado_actual)])
+@app.patch("/api/productos/{producto_id}/stock-actual", dependencies=[Depends(requerir_permiso("permiso_stock"))])
 def ajustar_stock_actual(producto_id: str, payload: AjustarStockActualSchema):
     prod = crud.ajustar_stock_actual(producto_id, payload.cantidad, payload.modo)
     if not prod:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     return prod
 
-@app.get("/api/admin/stock-bajo", dependencies=[Depends(obtener_empleado_actual)])
+@app.get("/api/admin/stock-bajo", dependencies=[Depends(requerir_permiso("permiso_stock"))])
 def stock_bajo():
     return crud.listar_stock_bajo()
 
 # --- COSTOS Y PRECIO SUGERIDO ---
-@app.get("/api/admin/costos", dependencies=[Depends(requerir_permiso_precios)])
+MSG_SIN_PERMISO_COSTOS = "No tenés permiso para ver costos y precios"
+
+@app.get("/api/admin/costos", dependencies=[Depends(requerir_permiso("permiso_precios", MSG_SIN_PERMISO_COSTOS))])
 def listar_costos():
     return {
         "margen_por_defecto": crud.obtener_margen_general(),
         "productos": crud.listar_costos_productos(),
     }
 
-@app.put("/api/admin/costos/{producto_id}", dependencies=[Depends(requerir_permiso_precios)])
+@app.put("/api/admin/costos/{producto_id}", dependencies=[Depends(requerir_permiso("permiso_precios", MSG_SIN_PERMISO_COSTOS))])
 def guardar_costo(producto_id: str, payload: CostoProductoUpdate):
     fila = crud.guardar_costo_producto(
         producto_id, payload.costo, payload.margen_objetivo, payload.precio_referencia
@@ -227,7 +250,7 @@ def guardar_costo(producto_id: str, payload: CostoProductoUpdate):
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     return fila
 
-@app.post("/api/admin/costos/{producto_id}/aplicar", dependencies=[Depends(requerir_permiso_precios)])
+@app.post("/api/admin/costos/{producto_id}/aplicar", dependencies=[Depends(requerir_permiso("permiso_precios", MSG_SIN_PERMISO_COSTOS))])
 def aplicar_precio_sugerido(producto_id: str):
     # No recibe ningún precio del navegador: el monto se calcula siempre en el
     # servidor con el costo y el margen heredado guardados en la base.
@@ -241,19 +264,19 @@ def aplicar_precio_sugerido(producto_id: str):
 
 # Rutas separadas bajo /api/admin/margenes (y no debajo de /api/admin/costos/...)
 # para que PUT /api/admin/costos/{producto_id} no capture las rutas de márgenes.
-@app.get("/api/admin/margenes", dependencies=[Depends(requerir_permiso_precios)])
+@app.get("/api/admin/margenes", dependencies=[Depends(requerir_permiso("permiso_precios", MSG_SIN_PERMISO_COSTOS))])
 def listar_margenes():
     return {
         "general": crud.obtener_margen_general(),
         "categorias": crud.listar_margenes_categoria(),
     }
 
-@app.put("/api/admin/margenes/general", dependencies=[Depends(requerir_permiso_precios)])
+@app.put("/api/admin/margenes/general", dependencies=[Depends(requerir_permiso("permiso_precios", MSG_SIN_PERMISO_COSTOS))])
 def actualizar_margen_general(payload: MargenGeneralUpdate):
     margen = crud.guardar_margen_general(payload.margen)
     return {"general": margen}
 
-@app.put("/api/admin/margenes/categoria/{categoria}", dependencies=[Depends(requerir_permiso_precios)])
+@app.put("/api/admin/margenes/categoria/{categoria}", dependencies=[Depends(requerir_permiso("permiso_precios", MSG_SIN_PERMISO_COSTOS))])
 def actualizar_margen_categoria(categoria: str, payload: MargenCategoriaUpdate):
     fila = crud.guardar_margen_categoria(categoria, payload.margen)
     if not fila:
@@ -578,7 +601,7 @@ async def recibir_webhook_mercadopago(request: Request):
         logging.error("Webhook MP: error al consultar Mercado Pago (estado HTTP %s).", err.status)
         raise HTTPException(status_code=502, detail="Error al consultar Mercado Pago")
 
-@app.get("/api/admin/metrics", dependencies=[Depends(obtener_empleado_actual)])
+@app.get("/api/admin/metrics", dependencies=[Depends(requerir_permiso("permiso_metricas"))])
 def obtener_metricas():
     return crud.obtener_metricas_dashboard()
 
@@ -685,29 +708,36 @@ def login(u: UsuarioLogin, request: Request):
         raise HTTPException(status_code=401, detail="Credenciales incorrectas")
     return user
 
-@app.get("/api/usuarios", dependencies=[Depends(obtener_empleado_actual)])
+@app.get("/api/usuarios", dependencies=[Depends(requerir_superadmin)])
 def obtener_usuarios():
     return crud.listar_usuarios()
 
-@app.get("/api/usuarios/{usuario_id}/pedidos", dependencies=[Depends(obtener_empleado_actual)])
+@app.get("/api/usuarios/{usuario_id}/pedidos", dependencies=[Depends(requerir_superadmin)])
 def historial_pedidos(usuario_id: int):
     return crud.obtener_pedidos_usuario(usuario_id)
 
 # --- OPINIONES ---
 @app.get("/api/opiniones")
 def obtener_opiniones(solo_aprobadas: bool = True):
-    return crud.listar_opiniones(solo_aprobadas=solo_aprobadas)
+    # Endpoint público: siempre devuelve solo reseñas aprobadas. Conservamos el
+    # parámetro solo_aprobadas para no romper llamadas existentes, pero lo
+    # ignoramos para que nadie sin sesión pueda ver reseñas sin aprobar.
+    return crud.listar_opiniones(solo_aprobadas=True)
+
+@app.get("/api/admin/opiniones", dependencies=[Depends(requerir_permiso("permiso_resenas"))])
+def obtener_opiniones_admin():
+    return crud.listar_opiniones(solo_aprobadas=False)
 
 @app.post("/api/opiniones", status_code=status.HTTP_201_CREATED)
 def enviar_opinion(op: OpinionCreateSchema, request: Request):
     limitar(request, "crear_opinion", max_intentos=5, ventana_segundos=60)
     return crud.crear_opinion(op)
 
-@app.post("/api/opiniones/{opinion_id}/responder", dependencies=[Depends(obtener_empleado_actual)])
+@app.post("/api/opiniones/{opinion_id}/responder", dependencies=[Depends(requerir_permiso("permiso_resenas"))])
 def responder_opinion(opinion_id: int, resp: OpinionRespuestaSchema):
     return crud.responder_opinion_oficial(opinion_id, resp)
 
-@app.patch("/api/opiniones/{opinion_id}", dependencies=[Depends(obtener_empleado_actual)])
+@app.patch("/api/opiniones/{opinion_id}", dependencies=[Depends(requerir_permiso("permiso_resenas"))])
 def moderar_opinion(opinion_id: int, data: OpinionToggleSchema):
     return crud.toggle_opinion(opinion_id, data.aprobada, data.destacada)
 
@@ -716,10 +746,10 @@ def moderar_opinion(opinion_id: int, data: OpinionToggleSchema):
 def obtener_promos(solo_activas: bool = True):
     return crud.listar_promociones(solo_activas=solo_activas)
 
-@app.post("/api/promociones", status_code=status.HTTP_201_CREATED, dependencies=[Depends(obtener_empleado_actual)])
+@app.post("/api/promociones", status_code=status.HTTP_201_CREATED, dependencies=[Depends(requerir_permiso("permiso_precios"))])
 def crear_promo(p: PromoCreateSchema):
     return crud.crear_promocion(p)
 
-@app.patch("/api/promociones/{promo_id}/toggle", dependencies=[Depends(obtener_empleado_actual)])
+@app.patch("/api/promociones/{promo_id}/toggle", dependencies=[Depends(requerir_permiso("permiso_precios"))])
 def cambiar_estado_promo(promo_id: int, activa: int):
     return crud.toggle_promocion(promo_id, activa)

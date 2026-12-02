@@ -1,0 +1,119 @@
+﻿importar,id,nombre,categoria,precio,disponible,reventa,descripcion,nota,nombre_bistrosoft,categoria_bistrosoft,sku_bistrosoft
+si,espresso,Espresso,cafes,3900,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Espresso,Bebidas,10111136610
+si,lungo,Lungo,cafes,3700,1,no,,,Lungo,Bebidas,10111136611
+si,espresso-doble,Espresso doble,cafes,4100,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Espresso doble,Bebidas,10111136612
+si,long-black,Long black,cafes,4700,1,no,,,Long black,Bebidas,10111136613
+si,cortado,Cortado,cafes,4700,1,no,,,Cortado,Bebidas,10111136614
+si,americano,Americano,cafes,4000,1,no,,,Americano,Bebidas,10111136615
+si,macchiato,Macchiato,cafes,4100,1,no,,,Macchiato,Bebidas,10111136616
+si,capuccino,Capuccino,cafes,5000,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Capuccino,Bebidas,10111136617
+si,flat-white,Flat white,cafes,5400,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Flat white,Bebidas,10111136618
+si,mocaccino,Mocaccino,cafes,5300,1,no,,,Mocaccino,Bebidas,10111136619
+si,magic,Magic,cafes,4500,1,no,,,Magic,Bebidas,101111366110
+si,latte,Latte,cafes,5600,1,no,,,Latte,Bebidas,101111366111
+si,latte-doble,Latte doble,cafes,6000,1,no,,,Latte doble,Bebidas,101111366112
+si,latte-saborizado,Latte saborizado,cafes,6100,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Latte saborizado,Bebidas,101111366113
+si,jugo-de-naranja,Jugo de naranja,frios,4700,1,no,,,Jugo naranja,Bebidas,101111366114
+no,limonada,Limonada,frios,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Limonada,Bebidas,101111366115
+no,pomelada,Pomelada,frios,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Pomelada,Bebidas,101111366116
+si,agua-con-o-sin-gas,Agua con o sin gas,frios,3000,1,si,,,Agua c/s gas,Bebidas,101111366117
+si,coca-cola-comun-o-zero,Coca-Cola común o Zero,frios,4500,1,si,,,Coca cola comun y zero,Bebidas,101111366118
+si,espresso-tonic,Espresso tonic,frios,5300,1,no,,,Espresso tonic,Bebidas,101111366119
+si,espresso-orange,Espresso orange,frios,5300,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Espresso orange,Bebidas,101111366120
+si,iced-latte,Iced latte,frios,5600,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Iced latte,Bebidas,101111366121
+si,iced-latte-saborizado,Iced latte saborizado,frios,6100,1,no,,,Iced latte saborizado,Bebidas,101111366122
+si,scon-de-queso,Scon de queso,salado,5200,1,no,,,Scon de queso,Lo salado,101111366123
+si,chipa,Chipa,salado,3900,1,no,,,Chipa,Lo salado,101111366124
+si,croissant,Croissant,salado,3900,1,no,,,Croissant,Lo salado,101111366125
+si,croissant-de-jamon-y-queso,Croissant de jamón y queso,salado,6700,1,no,,,Croissant de jyq,Lo salado,101111366126
+si,fosforito-de-jamon-y-queso,Fosforito de jamón y queso,salado,6900,1,no,,,Fosforito de jyq,Lo salado,101111366127
+si,medialuna-de-jamon-y-queso,Medialuna de jamón y queso,salado,5800,1,no,,,Medialuna de jyq,Lo salado,101111366128
+si,tostado-de-jamon-y-queso,Tostado de jamón y queso,salado,8200,1,no,,,Tostado  de jyq,Lo salado,101111366129
+si,avocado-toast,Avocado toast,salado,12800,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Avocado toast,Lo salado,101111366130
+si,mini-brunch,Mini brunch Hilda,salado,28000,0,no,,Ya existe en la app (seed): se actualiza solo el precio,Mini brunch Hilda,Lo salado,101111366131
+si,budin-hamburgues,Budín hamburgués,dulce,6700,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Budin hamburgues,Lo dulce,101111366132
+si,budin-de-limon,Budín de limón,dulce,5700,1,no,,,Budin de limon,Lo dulce,101111366133
+si,budin-carrot,Budín carrot,dulce,6400,1,no,,,Budin carrot,Lo dulce,101111366134
+si,cookies-red-velvet,Cookies red velvet,dulce,5000,1,no,,,Cookies red velvet,Lo dulce,101111366135
+si,cookies-chips-de-chocolate,Cookies chips de chocolate,dulce,4800,1,no,,,Cookies chips de chocolate,Lo dulce,101111366136
+si,cookies-nutella,Cookies nutella,dulce,5300,1,no,,,Cookies nutella,Lo dulce,101111366137
+si,alfajor-de-maicena,Alfajor de maicena,dulce,5400,1,no,,,Alfajor de maicena,Lo dulce,101111366138
+si,alfajor-de-almendras,Alfajor de almendras,dulce,5900,1,no,,,Alfajor de almendras,Lo dulce,101111366139
+si,alfajor-pistacho,Alfajor pistacho,dulce,6100,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Alfajor pistacho,Lo dulce,101111366140
+no,roll-de-canela,Roll de canela,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Roll de canela,Lo dulce,101111366141
+no,trenzas-con-crema-pastelera,Trenzas con crema pastelera,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Trenzas con crema pastelera,Lo dulce,101111366142
+si,medialuna,Medialuna,dulce,2300,1,no,,,Medialuna,Lo dulce,101111366143
+si,fosforito-ddl,Fosforito relleno de dulce de leche,dulce,5900,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Fosforito relleno de dulce de leche,Lo dulce,101111366144
+si,porcion-de-tostadas,Porción de tostadas,dulce,5800,1,no,,,Porcion de tostadas,Lo dulce,101111366145
+no,chocolate-de-pistacho-keto,Chocolate de pistacho,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Chocolate de pistacho,Keto,101111366146
+no,talitas-de-queso-keto,Talitas de queso,salado,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Talitas de queso,Keto,101111366147
+no,bizcochos-keto,Bizcochos,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Bizcochos,Keto,101111366148
+no,brownie-keto,Brownie,dulce,,1,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Brownie,Keto,101111366149
+no,alfapistacho-keto,Alfapistacho,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Alfapistacho,Keto,101111366150
+no,alfajore-de-maicena-y-chocolate-sin-tacc,Alfajore de maicena y chocolate,dulce,,1,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Alfajore de maicena y chocolate,Sin TACC,101111366151
+si,scones-de-queso-sin-tacc,Scones de queso sin TACC,salado,10500,1,si,,,Scones de queso,Sin TACC,101111366152
+no,brownie-sin-tacc,Brownie,dulce,,1,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Brownie,Sin TACC,101111366153
+no,pastafrola-sin-tacc,Pastafrola,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Pastafrola,Sin TACC,101111366154
+si,ramo-grande,Ramo grande,flores,21000,1,si,,Flores: precio de Mercado Pago (en Bistrosoft el de efectivo era 2000 menos),Ramo grande,Flores,101111366157
+si,ramo-chico,Ramo chico,flores,19000,1,si,,Flores: precio de Mercado Pago (en Bistrosoft el de efectivo era 2000 menos),Ramo chico,Flores,101111366158
+no,brownie-con-nuez,Brownie con nuez,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Brownie con nuez,Lo dulce,101111366159
+no,alfajor-mar-del-plata,Alfajor Mar del plata,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Alfajor Mar del plata,Lo dulce,101111366161
+no,alfajor-de-chocolate-blanco-y-nuez,Alfajor de Chocolate Blanco y Nuez,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Alfajor de Chocolate Blanco y Nuez,Lo dulce,101111366162
+si,chocolatada,Chocolatada,frios,5200,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Chocolatada,Bebidas,101111366163
+no,tarta-de-calabaza,Tarta de Calabaza,salado,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Tarta de Calabaza,Comida,101111366164
+no,tarta-de-jamon-y-queso,Tarta de Jamón y Queso,salado,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Tarta de Jamón y Queso,Comida,101111366165
+no,tarta-de-zapallito,Tarta de Zapallito,salado,,1,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Tarta de Zapallito,Comida,101111366166
+no,ensalada-5-ingredientes,Ensalada 5 ingredientes,salado,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Ensalada 5 ingredientes,Comida,101111366167
+si,te,Té,frios,4500,1,no,,,Te,Bebidas,101111366168
+si,tostado-chipa,Tostado de chipa,salado,7500,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Tostado de chipa,Lo salado,101111366169
+no,pastelito,Pastelito,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Pastelito,Lo dulce,101111366173
+si,submarino,Submarino,frios,5100,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Submarino,Bebidas,101111366174
+no,alfajor-de-chocolate-keto,Alfajor de chocolate,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Alfajor de chocolate,Keto,101111366175
+no,cookie-pistacho,Cookie pistacho,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Cookie pistacho,Lo dulce,101111366176
+no,media-docena-pastelitos,Media docena pastelitos,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Media docena pastelitos,Lo dulce,101111366177
+no,docena-pastelitos,Docena pastelitos,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Docena pastelitos,Lo dulce,101111366178
+si,sfogliatella,Sfogliatella,dulce,6000,1,no,,,Sflogiatella,Lo dulce,101111366179
+no,pan-de-chocolate,Pan de chocolate,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Pan de chocolate,Lo dulce,101111366180
+si,cookie-sin-tacc,Cookie sin TACC,dulce,8200,1,si,,,Cookie,Sin TACC,101111366181
+no,medialuna,medialuna,salado,2300,1,no,,Repetido: ya está en Lo dulce con el mismo precio,medialuna,Lo salado,101111366182
+si,fosforito,Fosforito,dulce,3000,1,no,,,fosforito,Lo dulce,101111366183
+si,milhojas,Milhojas,dulce,6000,1,no,,,Milhojas,Lo dulce,101111366184
+no,pan-proteico-keto,Pan proteico,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Pan proteico,Keto,101111366185
+no,americano-refill,Americano refill,frios,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Americano refill,Bebidas,101111366187
+no,flat-refill,Flat refill,frios,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Flat refill,Bebidas,101111366188
+no,latte-refill,Latte refill,frios,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Latte refill,Bebidas,101111366189
+no,rogel,Rogel,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Rogel,Lo dulce,1011113661107
+no,torta-marquise,Torta marquise,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Torta marquise,Lo dulce,1011113661108
+no,2-medialunas-d-s,2 medialunas d\s,,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),2 medialunas d\s,Promos,1011113661109
+no,2-croissant,2 croissant,,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),2 croissant,Promos,1011113661110
+si,2-huevos-revueltos,2 huevos revueltos,salado,2600,1,no,,,2 huevos revueltos,Armalo como quieras,1011113661111
+si,palta,Palta,salado,3000,1,no,,,Palta,Armalo como quieras,1011113661112
+si,tomate-cherry,Tomate cherry,salado,1200,1,no,,,Tomate cherry,Armalo como quieras,1011113661113
+si,2-tostadas,2 tostadas,salado,4000,1,no,,,2 tostadas,Armalo como quieras,1011113661114
+si,jamon-2-rollitos,Jamón (2 rollitos),salado,2000,1,no,,,Jamón (2 rollitos),Armalo como quieras,1011113661115
+si,queso-2-rollitos,Queso (2 rollitos),salado,2000,1,no,,,Queso (2 rollitos),Armalo como quieras,1011113661116
+no,arma-lo-como-quieras-2-0,Arma lo como quieras 2.0,salado,0,1,no,,"Precio 0: es un armado con adicionales, no un producto",Arma lo como quieras 2.0,Lo salado,1011113661117
+no,macaron,Macaron,dulce,,0,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Macaron,Lo dulce,1011113661118
+no,alfajor-pistacho-sin-tacc,Alfajor pistacho,dulce,,1,no,,Sin precio en Bistrosoft (dado de baja o sin cargar),Alfajor pistacho,Sin TACC,1011113661119
+si,bowl-yogurt-natural-granola-y-frutas-de-estacion,"Bowl yogurt natural, granola y frutas de estación",dulce,8400,1,no,,,"Bowl yogurt natural, granola y frutas de estación",Lo dulce,1011113661120
+si,docena-de-medialunas,Docena de medialunas,dulce,23200,1,no,,,Docena de medialunas,Lo salado,1011113661121
+no,ramo-chico-mp,Ramo chico mp,flores,19000,1,no,,Precio con Mercado Pago: se usa este en la fila del ramo sin 'mp',Ramo chico mp,Flores,1011113661122
+no,ramo-grande-mp,Ramo grande mp,flores,21000,1,no,,Precio con Mercado Pago: se usa este en la fila del ramo sin 'mp',Ramo grande mp,Flores,1011113661123
+si,licuado,Licuado,frios,6200,1,no,,,Licuado,Bebidas,1011113661124
+si,medialuna-x2,Medialuna x2,dulce,4100,1,no,,,Medialuna x2,Lo dulce,1011113661125
+no,medialuna-x2,Medialuna x2,salado,4100,1,no,,Repetido: ya está en Lo dulce con el mismo precio,Medialuna x2,Lo salado,1011113661126
+si,tostado-con-palta,Tostado con palta,salado,8700,1,no,,,tostado con palta,Lo salado,1011113661127
+si,pan-lactal-integral,Pan lactal integral,salado,13700,1,no,,,Pan lactal integral,Lo salado,1011113661128
+si,pan-lactal-blanco,Pan lactal blanco,salado,12700,1,no,,,Pan lactal blanco,Lo salado,1011113661129
+si,cold-brew,Cold brew,frios,5700,1,no,,,Cold brew,Bebidas,1011113661130
+si,frappu,Frappu,frios,6100,1,no,,,Frappu,Bebidas,1011113661131
+si,avoscon,Avoscon,salado,7200,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Avoscon,Lo salado,1011113661132
+si,cookie-lemon-pie,Lemon cookie,dulce,5500,1,no,,Ya existe en la app (seed): se actualiza solo el precio,Lemon cookie,Lo dulce,1011113661133
+si,budin-de-limon-entero,Budín de limón entero,dulce,40000,1,no,,,budin de limon entero,Lo dulce,1011113661134
+si,budin-hamburgues-entero,Budín hamburgués entero,dulce,48000,1,no,,,budin hamburgues entero,Lo dulce,1011113661135
+si,budin-carrot-entero,Budín carrot entero,dulce,41000,1,no,,,budin carrot entero,Lo dulce,1011113661136
+si,avocroissant,Avocroissant,salado,7500,1,no,,Ya existe en la app (seed): se actualiza solo el precio,avo cross,Lo salado,1011113661137
+si,tarta,Tarta,salado,10000,1,no,,,Tarta,Lo salado,1011113661138
+si,rogelitos,Rogelitos,dulce,6000,1,no,,,Rogelitos,Lo dulce,1011113661139
+si,strudel-de-manzana,Strudel de manzana,dulce,6000,1,no,,,Strudel manzana,Lo dulce,1011113661140
+si,datil,Dátil,dulce,4000,1,no,,,datil,Lo dulce,1011113661141

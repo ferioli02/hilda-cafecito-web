@@ -227,7 +227,7 @@
       <section id="view-productos" class="hidden space-y-6">
         <div class="flex items-center justify-between">
           <p class="text-xs text-brand-greenAccent font-medium">Control de stock, cambio de precios y fotos.</p>
-          <button onclick="openProductModal()" class="px-4 py-2 rounded-xl bg-brand-greenDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-brand-greenAccent transition-all">
+          <button id="btnNuevoProducto" onclick="openProductModal()" class="px-4 py-2 rounded-xl bg-brand-greenDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-brand-greenAccent transition-all">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>Nuevo Producto</span>
           </button>
@@ -699,12 +699,54 @@
         .replace(/'/g, '&#39;');
     }
 
+    function obtenerEmpleadoActual() {
+      try {
+        const raw = sessionStorage.getItem('hilda_user_data');
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function esSuperadmin() {
+      const emp = obtenerEmpleadoActual();
+      return !!emp && emp.rol === 'superadmin';
+    }
+
+    // Ocultar botones o secciones en el navegador es solo comodidad para no
+    // mostrar opciones que el empleado no va a poder usar; el control real de
+    // permisos siempre está en el servidor.
+    function puede(permiso) {
+      const emp = obtenerEmpleadoActual();
+      if (!emp) return false;
+      return emp.rol === 'superadmin' || emp[permiso] === 1;
+    }
+
+    function aplicarPermisosEnPanel() {
+      const emp = obtenerEmpleadoActual();
+      const nameEl = document.getElementById('sidebarUserName');
+      const roleEl = document.getElementById('sidebarUserRole');
+      if (emp && nameEl) nameEl.innerText = emp.nombre || emp.usuario || 'Hilda Admin';
+      if (emp && roleEl) roleEl.innerText = emp.rol === 'superadmin' ? 'Super Admin' : 'Empleado';
+
+      document.getElementById('tabBtn-dashboard')?.classList.toggle('hidden', !puede('permiso_metricas'));
+      document.getElementById('tabBtn-opiniones')?.classList.toggle('hidden', !puede('permiso_resenas'));
+      document.getElementById('tabBtn-promos')?.classList.toggle('hidden', !puede('permiso_precios'));
+      document.getElementById('tabBtn-equipo')?.classList.toggle('hidden', !esSuperadmin());
+      document.getElementById('tabBtn-usuarios')?.classList.toggle('hidden', !esSuperadmin());
+
+      document.getElementById('btnNuevoProducto')?.classList.toggle('hidden', !puede('permiso_precios'));
+      document.getElementById('costosSeccion')?.classList.toggle('hidden', !puede('permiso_precios'));
+    }
+
     function checkAdminSession() {
       const token = sessionStorage.getItem('hilda_admin_token');
       if (token) {
         document.getElementById('adminLoginScreen').classList.add('hidden');
         document.getElementById('adminPanelLayout').classList.remove('hidden');
-        loadCurrentViewData();
+        aplicarPermisosEnPanel();
+        const tabInicial = puede('permiso_metricas') ? 'dashboard' : 'pedidos';
+        switchTab(tabInicial);
         iniciarPollingPedidos();
       } else {
         document.getElementById('adminLoginScreen').classList.remove('hidden');
@@ -713,8 +755,9 @@
       }
     }
 
-    // Todas las llamadas al panel admin pasan por acá: manda el token de sesión
-    // y si el servidor contesta 401 (token inválido o vencido), desloguea solo.
+    // Todas las llamadas al panel admin pasan por acá: manda el token de sesión,
+    // desloguea si el servidor contesta 401 (token inválido o vencido) y avisa
+    // con el detail del servidor si llega un 403 (sin permiso).
     async function adminFetch(url, options = {}) {
       const token = sessionStorage.getItem('hilda_admin_token');
       const headers = Object.assign({}, options.headers || {}, token ? { 'Authorization': `Bearer ${token}` } : {});
@@ -722,6 +765,10 @@
       if (res.status === 401) {
         logoutAdmin();
         throw new Error('Sesión expirada, volvé a ingresar.');
+      }
+      if (res.status === 403) {
+        const data = await res.clone().json().catch(() => ({}));
+        alert(data.detail || 'No tenés permiso para realizar esta acción.');
       }
       return res;
     }
@@ -814,6 +861,7 @@
     async function loadDashboard() {
       try {
         const res = await adminFetch('/api/admin/metrics');
+        if (!res.ok) return;
         const data = await res.json();
 
         document.getElementById('kpiTotalPedidos').innerText = data.total_pedidos;
@@ -859,7 +907,13 @@
     }
 
     async function loadAdminProducts() {
-      cargarStockBajo();
+      const puedeEditarCatalogo = puede('permiso_precios');
+      const puedeControlarStock = puede('permiso_stock');
+      if (puedeControlarStock) {
+        cargarStockBajo();
+      } else {
+        document.getElementById('stockBajoBanner')?.classList.add('hidden');
+      }
       try {
         const res = await fetch('/api/productos');
         const productos = await res.json();
@@ -886,33 +940,41 @@
                 <span class="font-bold ${p.stock_actual <= p.stock_minimo ? 'text-amber-700' : 'text-brand-greenDark'}">
                   Stock: ${p.stock_actual}${p.stock_actual <= p.stock_minimo ? ' ⚠️' : ''}
                 </span>
-                <div class="flex items-center gap-1">
-                  <button onclick="ajustarStockActual('${p.id}', -1, 'sumar')" class="w-5 h-5 rounded-full bg-white text-brand-pinkDark font-bold shadow-xs">-</button>
-                  <button onclick="ajustarStockActual('${p.id}', 1, 'sumar')" class="w-5 h-5 rounded-full bg-white text-brand-pinkDark font-bold shadow-xs">+</button>
-                  <button onclick="ajustarStockActual('${p.id}', 10, 'sumar')" class="px-1.5 h-5 rounded-full bg-white text-[10px] text-brand-greenDark font-bold shadow-xs">+10</button>
-                </div>
+                ${puedeControlarStock ? `
+                  <div class="flex items-center gap-1">
+                    <button onclick="ajustarStockActual('${p.id}', -1, 'sumar')" class="w-5 h-5 rounded-full bg-white text-brand-pinkDark font-bold shadow-xs">-</button>
+                    <button onclick="ajustarStockActual('${p.id}', 1, 'sumar')" class="w-5 h-5 rounded-full bg-white text-brand-pinkDark font-bold shadow-xs">+</button>
+                    <button onclick="ajustarStockActual('${p.id}', 10, 'sumar')" class="px-1.5 h-5 rounded-full bg-white text-[10px] text-brand-greenDark font-bold shadow-xs">+10</button>
+                  </div>
+                ` : ''}
               </div>
             ` : ''}
 
-            <div class="mt-3 pt-3 border-t border-brand-pinkLight flex items-center justify-between gap-2">
-              <button onclick="toggleProductStock('${p.id}', ${p.disponible ? 0 : 1})"
-                      class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all ${p.disponible ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">
-                ${p.disponible ? 'Pausar (Sin Stock)' : 'Activar (Hay Stock)'}
-              </button>
-              <div class="flex items-center gap-1">
-                <button onclick="editProduct('${p.id}')" class="p-1.5 rounded-xl bg-brand-pinkLight hover:bg-brand-pinkMuted text-brand-pinkDark">
-                  <i data-lucide="edit-3" class="w-4 h-4"></i>
-                </button>
-                <button onclick="deleteProduct('${p.id}')" class="p-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
+            ${(puedeControlarStock || puedeEditarCatalogo) ? `
+              <div class="mt-3 pt-3 border-t border-brand-pinkLight flex items-center justify-between gap-2">
+                ${puedeControlarStock ? `
+                  <button onclick="toggleProductStock('${p.id}', ${p.disponible ? 0 : 1})"
+                          class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all ${p.disponible ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">
+                    ${p.disponible ? 'Pausar (Sin Stock)' : 'Activar (Hay Stock)'}
+                  </button>
+                ` : '<span></span>'}
+                ${puedeEditarCatalogo ? `
+                  <div class="flex items-center gap-1">
+                    <button onclick="editProduct('${p.id}')" class="p-1.5 rounded-xl bg-brand-pinkLight hover:bg-brand-pinkMuted text-brand-pinkDark">
+                      <i data-lucide="edit-3" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="deleteProduct('${p.id}')" class="p-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                ` : ''}
               </div>
-            </div>
+            ` : ''}
           </div>
         `).join('');
       } catch (e) { console.error(e); }
       const costosSec = document.getElementById('costosSeccion');
-      if (costosSec && costosSec.open) {
+      if (costosSec && costosSec.open && puedeEditarCatalogo) {
         await cargarCostosProductos();
       }
       lucide.createIcons();
@@ -939,6 +1001,7 @@
     async function cargarStockBajo() {
       try {
         const res = await adminFetch('/api/admin/stock-bajo');
+        if (!res.ok) return;
         const bajos = await res.json();
         const banner = document.getElementById('stockBajoBanner');
         if (bajos.length > 0) {
@@ -2254,19 +2317,21 @@
         data.stock_actual = controlaStock ? (parseInt(document.getElementById('prodStockActual').value) || 0) : 0;
       }
 
+      let res;
       if (editId) {
-        await adminFetch(`/api/productos/${editId}`, {
+        res = await adminFetch(`/api/productos/${editId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
         });
       } else {
-        await adminFetch(`/api/productos`, {
+        res = await adminFetch(`/api/productos`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
         });
       }
+      if (!res.ok) return;
       closeProductModal();
       loadAdminProducts();
     }
@@ -2314,11 +2379,12 @@
         descuento_texto: document.getElementById('promoBadge').value.trim() || 'PROMO ESPECIAL',
         descripcion: document.getElementById('promoDesc').value.trim()
       };
-      await adminFetch('/api/promociones', {
+      const res = await adminFetch('/api/promociones', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
+      if (!res.ok) return;
       closePromoModal();
       loadAdminPromos();
     }
@@ -2331,7 +2397,8 @@
     // 4. Opiniones
   async function loadAdminOpiniones() {
   try {
-    const res = await fetch('/api/opiniones?solo_aprobadas=false');
+    const res = await adminFetch('/api/admin/opiniones');
+    if (!res.ok) return;
     const ops = await res.json();
     const list = document.getElementById('adminReviewsList');
 
@@ -2381,11 +2448,12 @@ async function enviarRespuestaOficial(id) {
   const texto = input.value.trim();
   if (!texto) return;
 
-  await adminFetch(`/api/opiniones/${id}/responder`, {
+  const res = await adminFetch(`/api/opiniones/${id}/responder`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ respuesta: texto, respondido_por: 'Hilda Cafecito ✔️' })
   });
+  if (!res.ok) return;
 
   input.value = '';
   loadAdminOpiniones();
@@ -2395,6 +2463,7 @@ async function enviarRespuestaOficial(id) {
     async function loadAdminEmpleados() {
       try {
         const res = await adminFetch('/api/empleados');
+        if (!res.ok) return;
         const emps = await res.json();
         const grid = document.getElementById('adminEmpleadosGrid');
 
@@ -2455,8 +2524,9 @@ async function enviarRespuestaOficial(id) {
       if (res.ok) {
         closeEmpleadoModal();
         loadAdminEmpleados();
-      } else {
-        alert('Error: el nombre de usuario ya existe.');
+      } else if (res.status !== 403) {
+        const errData = await res.json().catch(() => ({}));
+        alert(errData.detail || 'Error: el nombre de usuario ya existe.');
       }
     }
 
@@ -2481,6 +2551,7 @@ async function enviarRespuestaOficial(id) {
     async function loadAdminUsuarios() {
       try {
         const res = await adminFetch('/api/usuarios');
+        if (!res.ok) return;
         registeredUsersData = await res.json();
         const tbody = document.getElementById('adminUsersTableBody');
 

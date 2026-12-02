@@ -85,6 +85,17 @@ Debajo de la grilla de productos encontrás la sección desplegable **Costos y p
 - **Qué significa el rojo y el aviso en ámbar:** cuando el **Margen real** aparece en rojo, el precio actual está rindiendo por debajo del margen objetivo de ese producto; en verde, lo cumple o supera. Si el precio sugerido queda más de 15% por encima del **Precio de referencia**, aparece un aviso en ámbar: en ese caso tenés tres caminos posibles — bajar el costo (otro proveedor u otra receta), aceptar un margen menor para ese producto, o diferenciarlo (presentación, tamaño) para justificar el precio.
 - **Aplicar precio sugerido:** el botón **Aplicar** pide confirmación y cambia el precio del producto en la carta al instante, tanto en el panel como en el menú público.
 
+### Importar la carta desde un CSV
+
+Para cargar productos nuevos o actualizar precios en bloque desde un archivo CSV (por ejemplo, `datos/carta-bistrosoft.csv`), ejecutá el script desde la raíz del proyecto. Conviene correr primero el modo prueba para revisar el resumen sin escribir en la base, y después aplicar los cambios:
+
+```bash
+python -m app.importar_carta datos/carta-bistrosoft.csv            # prueba: muestra qué haría, no escribe nada
+python -m app.importar_carta datos/carta-bistrosoft.csv --aplicar  # hace backup y escribe en la base
+```
+
+Si algún producto del CSV ya existe en la app (mismo `id`), solo se actualiza su precio: el nombre, la descripción, la foto y los demás campos quedan intactos. En Railway, los mismos comandos se corren dentro del servicio con `railway ssh` (allí `DATABASE_PATH` ya apunta al volumen `/data`).
+
 ## Promociones
 
 En **Promos del Día / Mes**, elegí **Nueva Promoción** para cargar título, descripción y etiqueta. Desde la tarjeta podés activarla o pausarla. Solo las promociones activas se muestran en el menú público.

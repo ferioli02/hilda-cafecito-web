@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, EmailStr, field_validator
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 # --- 1. EMPLEADOS & LOGIN ADMIN ---
 class EmpleadoLoginSchema(BaseModel):
@@ -10,7 +10,7 @@ class EmpleadoCreateSchema(BaseModel):
     nombre: str
     usuario: str
     password: str
-    rol: str = "empleado" # 'superadmin' o 'empleado'
+    rol: Literal["empleado", "superadmin"] = "empleado"
     permiso_stock: Optional[int] = 1
     permiso_precios: Optional[int] = 0
     permiso_metricas: Optional[int] = 0

@@ -1,9 +1,9 @@
 import urllib.parse
 
-# Compartimos _llamar y las excepciones con app/mp_qr.py porque hablan con la
-# misma API de Mercado Pago, usan el mismo MP_ACCESS_TOKEN y necesitan el mismo
-# manejo de errores (sin filtrar el header Authorization en trazas ni respuestas).
-from app.mp_qr import MercadoPagoError, MercadoPagoNoConfigurado, _llamar
+from app.cobros import referencia_pedido
+# Usamos el cliente compartido app/mp_cliente.py y re-exportamos sus excepciones
+# por compatibilidad con llamadas que las referencien desde mp_checkout.
+from app.mp_cliente import MercadoPagoError, MercadoPagoNoConfigurado, llamar
 
 
 def crear_preferencia(
@@ -33,7 +33,7 @@ def crear_preferencia(
 
     cuerpo = {
         "items": items_mp,
-        "external_reference": f"pedido-{pedido_id}",
+        "external_reference": referencia_pedido(pedido_id),
         "back_urls": {
             "success": f"{base_retorno}&pago=ok",
             "failure": f"{base_retorno}&pago=error",
@@ -47,7 +47,7 @@ def crear_preferencia(
         cuerpo["auto_return"] = "approved"
 
     # Preferencias de Checkout Pro va en /checkout/preferences (sin /v1).
-    data = _llamar("POST", "/checkout/preferences", cuerpo)
+    data = llamar("POST", "/checkout/preferences", cuerpo)
     return {
         "preference_id": data.get("id"),
         "init_point": data.get("init_point"),
@@ -57,7 +57,7 @@ def crear_preferencia(
 def obtener_pago(payment_id: str | int) -> dict:
     """Consulta un pago en Mercado Pago para verificar su estado real en el servidor."""
     payment_id_seguro = urllib.parse.quote(str(payment_id), safe="")
-    data = _llamar("GET", f"/v1/payments/{payment_id_seguro}")
+    data = llamar("GET", f"/v1/payments/{payment_id_seguro}")
     return {
         "estado": data.get("status"),
         "referencia": data.get("external_reference"),

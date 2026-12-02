@@ -1,6 +1,6 @@
 # T20: Conexiones que siempre se cierran y la última medialuna
 
-**Asignada a:** GitHub Copilot (VS Code, modo Agent)
+**Asignada a:** Claude (Copilot no pudo arrancar por un error de modelo)
 **Cuándo:** ya. Toca solo `app/database.py` y `app/crud.py`, que ninguna otra ficha abierta toca.
 **Antes de empezar:** leé `AGENTS.md`. Tocá solo los archivos de la lista.
 
@@ -80,7 +80,7 @@ Esa función ya usa `BEGIN IMMEDIATE` con `try/finally` (de la T07). Pasala al `
 
 ## Cómo saber que está bien
 
-No tenés terminal, así que **Claude lo prueba en la auditoría**. Anotá en el Resultado cualquier función que no hayas podido pasar al `with` y por qué. Lo que se va a probar:
+Lo que se prueba:
 
 1. `python -m unittest discover -s tests/unit -t .` sigue en verde.
 2. Una prueba nueva con dos hilos que piden a la vez la última unidad de un producto con `controla_stock = 1`: exactamente un pedido sale `ok` y el otro dice "No hay stock suficiente".
@@ -89,4 +89,18 @@ No tenés terminal, así que **Claude lo prueba en la auditoría**. Anotá en el
 
 ## Resultado
 
-(lo completa quien implementa)
+**Hecha por Claude el 2/12/2026.**
+
+Archivos: `app/database.py`, `app/crud.py`, `tests/unit/test_conexion.py` (nuevo) y una línea en `tests/unit/README.md`.
+
+- `database.py`: nuevo `conexion()` (context manager con commit al salir, rollback si hay error y `close()` en el `finally`). `get_db()` queda igual, porque lo usan `crear_tablas`, las migraciones y `app/importar_carta.py`.
+- `crud.py`: las 57 funciones que abrían la base pasaron a `with conexion() as conn:`. Se sacaron los `commit()` y `close()` sueltos; no cambió ningún nombre, parámetro ni valor devuelto. Las funciones que terminan llamando a otra función de `crud` (por ejemplo `crear_producto` → `obtener_producto_por_id`) hacen esa llamada **después** del `with`, para que la otra conexión ya vea lo guardado.
+- `registrar_comanda`: arranca con `BEGIN IMMEDIATE` y hace `rollback()` en cada error de validación, con el comentario de la última medialuna. Devuelve lo mismo que antes.
+- `actualizar_estado_pedido`: ya tenía `BEGIN IMMEDIATE`; pasó al `with` conservando sus `rollback()`.
+- Quedó un solo `conn.close()` en `crud.py`, a propósito: `obtener_margen_general(conn=None)` recibe la conexión de quien la llama y solo cierra la que abre ella misma.
+
+Cómo se probó:
+- `python -m unittest discover -s tests/unit -t .`: 39 pruebas OK (las 34 de la T18 y 5 nuevas).
+- La prueba nueva de dos hilos que piden a la vez la última medialuna da un pedido `ok` y otro "No hay stock suficiente". Con el `crud.py` anterior esa misma prueba **falla** (los dos salen confirmados), así que de verdad cubre el problema. Otra con 8 pedidos a la vez y 3 unidades vende exactamente 3. Las corrí 5 veces seguidas, todas OK.
+- Una prueba de recorrido usa mesas, caja (abrir, totales, cerrar), márgenes, costos, aplicar precio, login y sesión con el código nuevo.
+- La batería de permisos de la auditoría de la T17 (36 chequeos por la API) sigue toda OK con este `crud.py`.

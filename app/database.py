@@ -4,6 +4,7 @@ import hashlib
 import bcrypt
 import shutil
 import logging
+from contextlib import contextmanager
 from datetime import datetime
 
 logger = logging.getLogger("hilda")
@@ -27,6 +28,30 @@ def get_db():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+@contextmanager
+def conexion():
+    """Abre una conexión para usar con `with conexion() as conn:`.
+
+    Antes, cada función abría la base con get_db() y la cerraba a mano con
+    conn.close(). Si una consulta fallaba en el medio, ese close() no llegaba a
+    ejecutarse y la conexión quedaba abierta, lo que con el tiempo puede dejar
+    la base trabada ("database is locked"). Acá el `finally` la cierra pase lo
+    que pase, y si algo falla se deshace todo lo que se escribió a medias
+    (rollback), así nunca queda guardado un pedido sin sus ítems, por ejemplo.
+
+    get_db() sigue existiendo para quien necesite manejar la conexión a mano
+    (crear_tablas, el script de importar la carta, las migraciones).
+    """
+    conn = get_db()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 def hash_pass(password: str) -> str:
     """Hash con salt automático (bcrypt genera y guarda la salt dentro del propio hash)."""
@@ -366,4 +391,4 @@ def respaldar_base():
             pass
 
 if __name__ == "__main__":
-    crear_tablas()
+    crear_tablas()

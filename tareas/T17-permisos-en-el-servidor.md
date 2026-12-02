@@ -110,4 +110,27 @@ Con el servidor andando y una base de prueba (`DATABASE_PATH=prueba.db`), creá 
 
 ## Resultado
 
-(lo completa quien implementa)
+- **Archivos cambiados:**
+  - `app/main.py`
+  - `app/schemas.py`
+  - `templates/admin.html`
+  - (No se tocaron `app/crud.py` ni `app/database.py`.)
+- **Qué se hizo:**
+  - En `app/main.py` se reemplazó `requerir_permiso_precios` por la fábrica `requerir_permiso(nombre, mensaje=None)` con `PERMISOS_EMPLEADO` y `MENSAJES_SIN_PERMISO` (conservando `"No tenés permiso para ver costos y precios"` en los endpoints de costos/márgenes) y se agregó `requerir_superadmin`.
+  - Se aplicaron las dependencias en todos los endpoints según la tabla: empleados y usuarios a `requerir_superadmin`; productos ABM, costos/márgenes y promociones a `permiso_precios`; stock y stock bajo a `permiso_stock`; métricas a `permiso_metricas`; moderación/respuesta de reseñas a `permiso_resenas`. Pedidos, caja, mesas, cobros QR y `/api/admin/config` quedaron con `obtener_empleado_actual` (S3).
+  - En `app/main.py` se hizo que `GET /api/opiniones` devuelva siempre solo reseñas aprobadas (ignorando `solo_aprobadas`) y se creó `GET /api/admin/opiniones` protegido con `permiso_resenas`.
+  - En `app/schemas.py` se restringió `EmpleadoCreateSchema.rol` a `Literal["empleado", "superadmin"] = "empleado"`.
+  - En `templates/admin.html` se agregaron `puede(permiso)`, `esSuperadmin()` y `aplicarPermisosEnPanel()` para ocultar pestañas y controles de catálogo/stock según permisos, arrancar en `pedidos` si falta `permiso_metricas`, consultar `/api/admin/opiniones` en `loadAdminOpiniones()` y mostrar en `alert` el `detail` del servidor cuando `adminFetch()` recibe `403`.
+- **Cómo se probó:**
+  - Con una base temporal nueva (`prueba_t17_sync.db`) sembrada con `seed.py` se creó un empleado `barista` (solo `permiso_stock=1`) y otro `sinperm` (todos en 0) y se verificó contra las rutas registradas de `app.main.app`:
+    - `barista` recibe `403` en empleados (GET/POST/PATCH/DELETE), usuarios, productos ABM, costos/márgenes (verificando el mensaje exacto `"No tenés permiso para ver costos y precios"`), promociones, métricas y opiniones admin/moderación; pasa con `200` en stock y mantiene acceso en pedidos, caja, mesas y config.
+    - `sinperm` recibe `403` también en los 3 endpoints de stock.
+    - `superadmin` pasa todos los endpoints protegidos.
+    - `GET /api/opiniones?solo_aprobadas=false` devuelve solo la reseña aprobada mientras `GET /api/admin/opiniones` devuelve aprobadas y sin aprobar.
+    - `EmpleadoCreateSchema` acepta `"empleado"` y `"superadmin"` y rechaza `"jefe"` con `ValidationError` (422 en FastAPI).
+    - `requerir_permiso("permiso_inexistente")` lanza `ValueError` al definir la ruta.
+  - Se corrió `python -m unittest discover -s tests/unit -t .` (39 tests OK).
+
+### Auditoría (Claude, 2/12/2026)
+
+OK, sin correcciones. Probado con TestClient en una copia aparte con un empleado que solo tiene permiso de stock: 403 en empleados, precios, productos, promos, métricas, clientes, costos y reseñas; 200 en stock, pedidos, caja y mesas; 422 con `rol: "jefe"`. En el panel (Chromium) ese empleado arranca en Pedidos y no ve lo que no puede usar; el superadmin ve todo como antes.

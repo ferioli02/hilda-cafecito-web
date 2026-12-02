@@ -64,4 +64,14 @@ Seguí el estilo de la T18 (`tests/unit/base.py`). Probá `pago_corresponde_al_p
 
 ## Resultado
 
-(lo completa quien implementa)
+(Antigravity no completó esta sección.)
+
+### Auditoría (Claude, 2/12/2026)
+
+OK, sin correcciones. Archivos: `app/mp_cliente.py` y `app/cobros.py` (nuevos), `app/main.py`, `app/mp_qr.py`, `app/mp_checkout.py`, `app/mp_webhooks.py` y `tests/unit/test_cobros.py`. No tocó `crud.py`, `database.py` ni el panel.
+
+- `mp_cliente.py` tiene la única función `llamar` y las excepciones; `mp_qr.py` y `mp_checkout.py` las re-exportan, así que lo viejo sigue funcionando.
+- `cobros.py` tiene la referencia `pedido-<id>`, el armado de ítems (QR con precio como texto, Checkout Pro como número), la validación del pago y el cobro QR con la reconciliación de la caja hybrid. Es el mismo código que estaba en `main.py`, movido sin cambiar reglas.
+- En `main.py` ya no hay `except MercadoPagoError` salvo en el webhook, que a propósito devuelve un 502 sin detalle. `"pedido-"` solo aparece en `cobros.py` y en el patrón de `mp_webhooks.py`. El arranque pasó a `lifespan` y ahora frena el ciclo de backups al apagar.
+- Probado con TestClient en una copia aparte y Mercado Pago simulado: sin token da 503, pedido inexistente 404, cobro QR OK manda `total_amount` `"5000.00"` y `external_reference` `pedido-1`, consulta guarda `processed`, volver a cobrar da 409, un error de MP da 502 con su detalle. Al arrancar crea tablas, siembra y hace el backup.
+- `python -m unittest discover -s tests/unit -t .`: 56 pruebas OK (incluye las de la T20).

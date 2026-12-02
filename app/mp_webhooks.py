@@ -5,7 +5,7 @@ import os
 import re
 import time
 
-from app import crud, mp_checkout, mp_qr
+from app import cobros, crud, mp_checkout, mp_qr
 
 logger = logging.getLogger("hilda")
 
@@ -137,7 +137,7 @@ def procesar_notificacion(tipo: str | None, data_id: str) -> dict:
         referencia = pago.get("referencia")
         pedido_id = extraer_pedido_id_de_referencia(referencia)
         if pedido_id is None:
-            logger.warning("Webhook MP (payment): referencia externa sin formato pedido-<id>.")
+            logger.warning("Webhook MP (payment): referencia externa con formato inválido.")
             return {"status": "ignorado", "motivo": "referencia_invalida"}
 
         pedido = crud.obtener_pedido_para_cobro(pedido_id)
@@ -149,17 +149,9 @@ def procesar_notificacion(tipo: str | None, data_id: str) -> dict:
         if pedido["mp_estado"] == "processed":
             return {"status": "ok", "tipo": "payment", "pedido_id": pedido["id"], "estado": "approved"}
 
-        estado_pago = pago.get("estado")
-        monto_pago = pago.get("monto")
-        monto_coincide = (
-            monto_pago is not None
-            and not isinstance(monto_pago, bool)
-            and isinstance(monto_pago, (int, float))
-            and abs(float(monto_pago) - float(pedido["total"])) < 0.005
-        )
-        if estado_pago == "approved" and referencia == f"pedido-{pedido['id']}" and monto_coincide:
+        if cobros.pago_corresponde_al_pedido(pago, pedido):
             crud.guardar_pago_checkout(pedido["id"], data_id)
             logger.info("Webhook MP (payment): pedido #%s marcado como pagado.", pedido["id"])
-        return {"status": "ok", "tipo": "payment", "pedido_id": pedido["id"], "estado": estado_pago}
+        return {"status": "ok", "tipo": "payment", "pedido_id": pedido["id"], "estado": pago.get("estado")}
 
     return {"status": "ignorado", "tipo": tipo_norm or "desconocido"}

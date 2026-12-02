@@ -8,8 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Versiones fijas a propósito (T21): con "latest" o sin versión, una librería nueva
+       podía cambiar o romper el panel en producción sin que nadie tocara el código.
+       Para actualizar, se cambia el número acá y se prueba antes de subir. -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -359,21 +362,12 @@
     </div>
   </div>
 
+  <script src="/static/comun.js"></script>
   <script>
     const HILDA_PHONE = '5492216280412';
     const GOOGLE_REVIEWS_URL = 'https://www.google.com/maps/search/?api=1&query=Hilda+Cafecito+La+Plata+59+412';
 
-    // Escapa texto que viene de otros clientes (nombre, comentarios) antes de
-    // insertarlo con innerHTML, para evitar XSS persistente.
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
+    // escapeHtml() viene de /static/comun.js, la misma que usa el panel.
 
     let MENU = [];
     let cart = [];
@@ -1074,4 +1068,4 @@ function openReviewModal() {
     document.addEventListener('DOMContentLoaded', initApp);
   </script>
 </body>
-</html>
+</html>
